@@ -1,0 +1,62 @@
+{
+  "validation_strategy": "5-Fold GroupKFold by Airline + Route (prevents route/airline leakage)",
+  "dataset_note": "2022 EaseMyTrip snapshot (~300k rows) with days_left instead of calendar dates; results may be more modest than ungrouped random splits.",
+  "models": [
+    {
+      "model": "Ridge (Baseline)",
+      "mae": 4589.05,
+      "rmse": 6899.69,
+      "r2": 0.9076
+    },
+    {
+      "model": "RandomForest",
+      "mae": 3339.1,
+      "rmse": 5903.83,
+      "r2": 0.9323
+    },
+    {
+      "model": "XGBoost",
+      "mae": 3099.05,
+      "rmse": 5328.0,
+      "r2": 0.9449
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "class",
+      "importance": 0.9149
+    },
+    {
+      "feature": "airline",
+      "importance": 0.0173
+    },
+    {
+      "feature": "destination_city",
+      "importance": 0.0162
+    },
+    {
+      "feature": "source_city",
+      "importance": 0.0154
+    },
+    {
+      "feature": "arrival_time",
+      "importance": 0.01
+    },
+    {
+      "feature": "duration",
+      "importance": 0.0092
+    },
+    {
+      "feature": "departure_time",
+      "importance": 0.0068
+    },
+    {
+      "feature": "stops_num",
+      "importance": 0.0057
+    },
+    {
+      "feature": "days_left",
+      "importance": 0.0045
+    }
+  ]
+}

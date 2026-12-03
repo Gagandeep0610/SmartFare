@@ -1,0 +1,1037 @@
+﻿import React, { useEffect, useState } from "react";
+import {
+  Plane,
+  ShieldAlert,
+  LogIn,
+  UserPlus,
+  LogOut,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Download,
+  Scale,
+  ArrowLeftRight,
+  Sparkles,
+  Clock,
+  MapPin,
+  Ticket,
+  X,
+  ChevronDown,
+  TrendingUp,
+  Tag,
+  HelpCircle,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { apiRequest, downloadBookingPdf } from "./api";
+
+const FALLBACK_META = {
+  options: {
+    airlines: ["AirAsia", "Air_India", "GO FIRST", "Indigo", "SpiceJet", "Vistara"],
+    cities: ["Bangalore", "Chennai", "Delhi", "Hyderabad", "Kolkata", "Mumbai"],
+    departure_times: ["Early_Morning", "Morning", "Afternoon", "Evening", "Night", "Late_Night"],
+    arrival_times: ["Early_Morning", "Morning", "Afternoon", "Evening", "Night", "Late_Night"],
+    classes: ["Economy", "Business"],
+  },
+};
+
+const FARE_MODES = [
+  { id: "regular", label: "Regular Fare", sub: "Standard ML forecast", days: 15, stops: "", travelClass: "Economy" },
+  { id: "early", label: "Early-Bird Window", sub: "30+ days ahead trend", days: 35, stops: "", travelClass: "Economy" },
+  { id: "nonstop", label: "Non-Stop Express", sub: "0-stop direct options", days: 12, stops: "0", travelClass: "Economy" },
+  { id: "business", label: "Business Cabin", sub: "Priority comfort class", days: 14, stops: "", travelClass: "Business" },
+];
+
+const SHOWCASE_BANNERS = [
+  {
+    title: "IndiGo & Domestic Trunk Corridors",
+    subtitle: "Compare AI-predicted fares across morning & evening slots",
+    badge: "AI Fare Forecast",
+    gradient: "from-blue-900 via-indigo-800 to-sky-700",
+    img: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=80",
+    from: "Bangalore",
+    to: "Delhi",
+  },
+  {
+    title: "Metro-to-Metro High Frequency",
+    subtitle: "Track how ticket prices shift as departure gets closer",
+    badge: "Trajectory Curve",
+    gradient: "from-rose-900 via-red-800 to-amber-700",
+    img: "https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?auto=format&fit=crop&w=1000&q=80",
+    from: "Mumbai",
+    to: "Bangalore",
+  },
+];
+
+const OFFER_CARDS = [
+  {
+    badge: "FARE INSIGHT",
+    badgeCls: "bg-amber-100 text-amber-900",
+    title: "Book Early to Beat Last-Minute Spikes",
+    desc: "See predicted price curves from 60 days down to 1 day before departure.",
+    code: "XGBOOST R2 ~0.945",
+    cta: "Try 30d Window",
+    action: { days: 30, stops: "", travelClass: "Economy" },
+    accent: "border-t-4 border-t-amber-500",
+  },
+  {
+    badge: "NON-STOP PICK",
+    badgeCls: "bg-sky-100 text-sky-900",
+    title: "Direct Flights With Lower Layover Time",
+    desc: "Filter straight to 0-stop flights and compare predicted INR fares side by side.",
+    code: "0-STOP FILTER",
+    cta: "Filter Non-Stop",
+    action: { days: 15, stops: "0", travelClass: "Economy" },
+    accent: "border-t-4 border-t-sky-600",
+  },
+  {
+    badge: "PASSENGER SHIELD",
+    badgeCls: "bg-emerald-100 text-emerald-900",
+    title: "Know Your DGCA Delay & Refund Rights",
+    desc: "Check scenario-based guidance for delays, cancellations, and denied boarding.",
+    code: "DGCA CHARTER",
+    cta: "Open DGCA Guide",
+    tab: "dgca",
+    accent: "border-t-4 border-t-emerald-600",
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: "How does SmartFare predict flight fares?",
+    a: "SmartFare uses a trained XGBoost regression model (R2 ~ 0.945) that estimates expected INR fares based on route, airline, cabin class, stops, departure slot, and days remaining before departure.",
+  },
+  {
+    q: "What does the Fare Trajectory chart show?",
+    a: "It plots predicted fare movement across booking lead times so you can spot whether booking earlier or closer to departure changes expected prices on that route.",
+  },
+  {
+    q: "Are disruption risk scores real-time airline feeds?",
+    a: "No. Disruption risk scores, illustrative average delays, and cancellation rates use an illustrative/assumed route-airline lookup table unless real DGCA operational data is connected.",
+  },
+  {
+    q: "How do I get my PNR and PDF ticket receipt?",
+    a: "Sign in or register, choose any predicted flight, click Book Now, enter passenger details, and then open My Trips to download a formatted SmartFare PDF receipt or cancel a booking.",
+  },
+  {
+    q: "What does the DGCA Rights tab cover?",
+    a: "It provides structured, informational guidance on passenger rights and practical airport action steps for flight delays, cancellations, and denied boarding scenarios.",
+  },
+];
+
+const AIRLINE_BADGE = {
+  Indigo: { code: "6E", bg: "bg-indigo-600" },
+  Vistara: { code: "UK", bg: "bg-purple-800" },
+  Air_India: { code: "AI", bg: "bg-rose-700" },
+  AirAsia: { code: "I5", bg: "bg-red-600" },
+  SpiceJet: { code: "SG", bg: "bg-amber-600" },
+  "GO FIRST": { code: "G8", bg: "bg-sky-700" },
+};
+
+function RiskBadge({ level, score }) {
+  const cls =
+    level === "High"
+      ? "bg-red-50 text-red-700 border-red-200"
+      : level === "Moderate"
+      ? "bg-amber-50 text-amber-800 border-amber-200"
+      : "bg-emerald-50 text-emerald-700 border-emerald-200";
+  return (
+    <span className={"inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border " + cls}>
+      <ShieldAlert className="w-3.5 h-3.5" />
+      {level} Risk ({Number(score).toFixed(2)})
+    </span>
+  );
+}
+
+export default function App() {
+  const [meta, setMeta] = useState(FALLBACK_META);
+  const [activeTab, setActiveTab] = useState("search");
+  const [fareMode, setFareMode] = useState("regular");
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const [token, setToken] = useState(() => localStorage.getItem("smartfare_token") || "");
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("smartfare_user") || "null");
+    } catch {
+      return null;
+    }
+  });
+
+  const [authMode, setAuthMode] = useState("login");
+  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [authMsg, setAuthMsg] = useState("");
+  const [authError, setAuthError] = useState("");
+
+  const [searchForm, setSearchForm] = useState({
+    source_city: "Bangalore",
+    destination_city: "Delhi",
+    departure_time: "Morning",
+    arrival_time: "Evening",
+    travel_class: "Economy",
+    days_left: 15,
+    airline_filter: "ALL",
+    max_stops: "",
+  });
+
+  const [flights, setFlights] = useState([]);
+  const [trajectory, setTrajectory] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  const [selectedFlight, setSelectedFlight] = useState(null);
+  const [passengerForm, setPassengerForm] = useState({ passenger_name: "", passenger_email: "" });
+  const [bookingStatus, setBookingStatus] = useState("");
+  const [bookings, setBookings] = useState([]);
+
+  const [dgcaScenario, setDgcaScenario] = useState("delay");
+  const [delayHours, setDelayHours] = useState(4);
+  const [dgcaInfo, setDgcaInfo] = useState(null);
+
+  useEffect(() => {
+    apiRequest("/api/meta")
+      .then((d) => {
+        if (d && d.options) setMeta(d);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    apiRequest("/api/dgca/guidance?scenario=" + encodeURIComponent(dgcaScenario) + "&delay_hours=" + delayHours)
+      .then(setDgcaInfo)
+      .catch(() => {});
+  }, [dgcaScenario, delayHours]);
+
+  useEffect(() => {
+    if (token) {
+      fetchBookings(token);
+      if (user) {
+        setPassengerForm((p) => ({
+          passenger_name: p.passenger_name || user.name || "",
+          passenger_email: p.passenger_email || user.email || "",
+        }));
+      }
+    } else {
+      setBookings([]);
+    }
+  }, [token]);
+
+  async function fetchBookings(t) {
+    try {
+      const d = await apiRequest("/api/bookings", { token: t });
+      setBookings(d.bookings || []);
+    } catch {
+      setBookings([]);
+    }
+  }
+
+  async function runSearch(customForm) {
+    const f = customForm || searchForm;
+    setSearchError("");
+    setSearching(true);
+    try {
+      const d = await apiRequest("/api/flights/search", {
+        method: "POST",
+        body: {
+          ...f,
+          days_left: Number(f.days_left),
+          max_stops: f.max_stops === "" ? null : Number(f.max_stops),
+        },
+      });
+      setFlights(d.flights || []);
+      setTrajectory(d.fare_trajectory || []);
+    } catch (err) {
+      setSearchError(err.message);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function applyFareMode(mode) {
+    setFareMode(mode.id);
+    const updated = {
+      ...searchForm,
+      days_left: mode.days,
+      max_stops: mode.stops,
+      travel_class: mode.travelClass,
+    };
+    setSearchForm(updated);
+    runSearch(updated);
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    setAuthError("");
+    setAuthMsg("");
+    try {
+      const ep = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const body = authMode === "login" ? { email: authForm.email, password: authForm.password } : authForm;
+      const d = await apiRequest(ep, { method: "POST", body });
+      setToken(d.access_token);
+      setUser(d.user);
+      localStorage.setItem("smartfare_token", d.access_token);
+      localStorage.setItem("smartfare_user", JSON.stringify(d.user));
+      setAuthMsg("Signed in as " + d.user.name);
+      setActiveTab("search");
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  }
+
+  function handleLogout() {
+    setToken("");
+    setUser(null);
+    localStorage.removeItem("smartfare_token");
+    localStorage.removeItem("smartfare_user");
+    setBookings([]);
+  }
+
+  async function handleConfirmBooking(e) {
+    e.preventDefault();
+    setBookingStatus("");
+    if (!token) {
+      setSelectedFlight(null);
+      setActiveTab("auth");
+      setAuthError("Please sign in first.");
+      return;
+    }
+    if (!selectedFlight) return;
+    try {
+      const created = await apiRequest("/api/bookings", {
+        method: "POST",
+        token,
+        body: {
+          airline: selectedFlight.airline,
+          flight_code: selectedFlight.flight_id,
+          source_city: selectedFlight.source_city,
+          destination_city: selectedFlight.destination_city,
+          departure_time: selectedFlight.departure_time,
+          arrival_time: selectedFlight.arrival_time,
+          travel_class: selectedFlight.travel_class,
+          stops_num: selectedFlight.stops_num,
+          duration_hrs: selectedFlight.duration_hrs,
+          days_left: selectedFlight.days_left,
+          passenger_name: passengerForm.passenger_name,
+          passenger_email: passengerForm.passenger_email,
+        },
+      });
+      setBookingStatus("Booking Confirmed! PNR: " + created.pnr);
+      setSelectedFlight(null);
+      await fetchBookings(token);
+      setActiveTab("bookings");
+    } catch (err) {
+      setBookingStatus("Error: " + err.message);
+    }
+  }
+
+  async function handleCancelBooking(pnr) {
+    try {
+      await apiRequest("/api/bookings/" + encodeURIComponent(pnr) + "/cancel", { method: "PATCH", token });
+      await fetchBookings(token);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  const opts = meta.options || FALLBACK_META.options;
+  const lowestFare = flights.length > 0 ? Math.min(...flights.map((x) => Number(x.predicted_fare_inr))) : null;
+  const navCls = (t) =>
+    "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer " +
+    (activeTab === t ? "bg-sky-600 text-white shadow-sm" : "text-slate-700 hover:bg-slate-100");
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900">
+      {/* Classic Light Topbar + Minimal Aviation Hero */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div onClick={() => setActiveTab("search")} className="flex items-center gap-2.5 cursor-pointer">
+            <div className="bg-gradient-to-br from-sky-600 to-blue-700 text-white p-2 rounded-xl shadow-xs">
+              <Plane className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-black tracking-tight text-slate-900">SmartFare</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                  INR • ML Fare
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
+            </div>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1.5">
+            <button onClick={() => setActiveTab("search")} className={navCls("search")}>
+              <Plane className="w-4 h-4" />
+              Flights
+            </button>
+            <button onClick={() => setActiveTab("dgca")} className={navCls("dgca")}>
+              <Scale className="w-4 h-4" />
+              DGCA Rights
+            </button>
+            <button onClick={() => setActiveTab("bookings")} className={navCls("bookings")}>
+              <Ticket className="w-4 h-4" />
+              My Trips ({bookings.length})
+            </button>
+
+            {user ? (
+              <button
+                onClick={handleLogout}
+                className="ml-1 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                {user.name.split(" ")[0]}
+              </button>
+            ) : (
+              <button
+                onClick={() => setActiveTab("auth")}
+                className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                Sign In
+              </button>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <section className="hero-aviation text-white pb-24 pt-9">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-3">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            XGBoost Fare Engine (R2 ~ 0.945) • Instant PDF E-Tickets
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight max-w-2xl">
+            Domestic Flight Fare Forecasting, Made Simple.
+          </h1>
+          <p className="text-sm text-slate-200 mt-1.5 max-w-xl">
+            Search routes, explore price trajectories before booking, check illustrative disruption risk, and review DGCA passenger rights.
+          </p>
+        </div>
+      </section>
+
+      <main className="max-w-6xl w-full mx-auto px-4 -mt-16 flex-1 space-y-8 pb-12">
+        {bookingStatus && (
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold flex justify-between items-center shadow-xs">
+            <span>{bookingStatus}</span>
+            <button onClick={() => setBookingStatus("")} className="text-xs underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {activeTab === "search" && (
+          <>
+            {/* Classic Search Widget with Fare Mode Pills */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runSearch();
+              }}
+              className="bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-5"
+            >
+              {/* Fare Mode Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                {FARE_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => applyFareMode(m)}
+                    className={
+                      "px-3.5 py-2 rounded-xl border text-left transition cursor-pointer " +
+                      (fareMode === m.id
+                        ? "bg-sky-50 border-sky-500 text-sky-950 shadow-2xs"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100")
+                    }
+                  >
+                    <div className="text-xs font-extrabold">{m.label}</div>
+                    <div className="text-[10px] text-slate-500">{m.sub}</div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Main Search Inputs */}
+              <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-end">
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">From</label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-sky-600 absolute left-3 top-3" />
+                    <select
+                      value={searchForm.source_city}
+                      onChange={(e) => setSearchForm({ ...searchForm, source_city: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm font-bold bg-slate-50"
+                    >
+                      {opts.cities.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="md:col-span-1 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSearchForm((p) => ({
+                        ...p,
+                        source_city: p.destination_city,
+                        destination_city: p.source_city,
+                      }))
+                    }
+                    title="Swap cities"
+                    className="p-2.5 rounded-full bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-700 border border-slate-200 cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">To</label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-rose-500 absolute left-3 top-3" />
+                    <select
+                      value={searchForm.destination_city}
+                      onChange={(e) => setSearchForm({ ...searchForm, destination_city: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm font-bold bg-slate-50"
+                    >
+                      {opts.cities.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Cabin Class</label>
+                  <select
+                    value={searchForm.travel_class}
+                    onChange={(e) => setSearchForm({ ...searchForm, travel_class: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-slate-50"
+                  >
+                    {opts.classes.map((cl) => (
+                      <option key={cl} value={cl}>
+                        {cl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Days Left</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={searchForm.days_left}
+                    onChange={(e) => setSearchForm({ ...searchForm, days_left: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold bg-slate-50"
+                  />
+                </div>
+              </div>
+
+              {/* Filters + Search CTA */}
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={searchForm.departure_time}
+                    onChange={(e) => setSearchForm({ ...searchForm, departure_time: e.target.value })}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
+                  >
+                    {opts.departure_times.map((t) => (
+                      <option key={t} value={t}>
+                        Dep: {t.replace("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={searchForm.airline_filter}
+                    onChange={(e) => setSearchForm({ ...searchForm, airline_filter: e.target.value })}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
+                  >
+                    <option value="ALL">All Airlines</option>
+                    {opts.airlines.map((a) => (
+                      <option key={a} value={a}>
+                        {a.replace("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={searchForm.max_stops}
+                    onChange={(e) => setSearchForm({ ...searchForm, max_stops: e.target.value })}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
+                  >
+                    <option value="">Any Stops</option>
+                    <option value="0">Non-stop</option>
+                    <option value="1">Up to 1 Stop</option>
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-extrabold py-3 px-7 rounded-2xl shadow-md cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                  {searching ? "Predicting..." : "SEARCH FLIGHTS"}
+                </button>
+              </div>
+            </form>
+
+            {searchError && (
+              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
+                {searchError}
+              </div>
+            )}
+
+            {/* Fare Trajectory Chart */}
+            {trajectory.length > 0 && (
+              <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200">
+                <div className="flex items-center gap-2 mb-3">
+                  <TrendingUp className="w-5 h-5 text-sky-600" />
+                  <h3 className="text-base font-extrabold">
+                    Fare Trajectory ({searchForm.source_city} to {searchForm.destination_city})
+                  </h3>
+                </div>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trajectory}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="days_left" tickFormatter={(d) => d + "d"} stroke="#64748b" fontSize={12} />
+                      <YAxis tickFormatter={(v) => "Rs." + v} stroke="#64748b" fontSize={12} width={76} />
+                      <Tooltip formatter={(val) => ["Rs." + Number(val).toLocaleString("en-IN"), "Predicted Fare"]} />
+                      <Area type="monotone" dataKey="predicted_fare_inr" stroke="#0284c7" strokeWidth={2.5} fill="#bae6fd" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {/* Flight Search Results */}
+            {flights.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-extrabold">Predicted Flights ({flights.length})</h3>
+                  <span className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+                    Disruption risk scores are illustrative/assumed unless real DGCA data is supplied.
+                  </span>
+                </div>
+                {flights.map((f) => {
+                  const b = AIRLINE_BADGE[f.airline] || { code: f.airline.slice(0, 2).toUpperCase(), bg: "bg-slate-800" };
+                  return (
+                    <div
+                      key={f.flight_id}
+                      className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={"w-11 h-11 rounded-2xl flex items-center justify-center text-white font-extrabold text-xs " + b.bg}>
+                          {b.code}
+                        </div>
+                        <div>
+                          <div className="font-extrabold text-slate-900">
+                            {f.airline.replace("_", " ")}{" "}
+                            {lowestFare === Number(f.predicted_fare_inr) && (
+                              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                Best Fare
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono">
+                            {f.flight_id} • {f.travel_class}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                        <span>{f.source_city}</span>
+                        <span className="text-sky-600">---&gt;</span>
+                        <span>{f.destination_city}</span>
+                        <span className="text-xs text-slate-400 font-normal">
+                          • {f.stops_num === 0 ? "Non-stop" : f.stops_num + " stop"} • <Clock className="w-3 h-3 inline" />{" "}
+                          {f.duration_hrs}h
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <RiskBadge
+                          level={f.disruption?.risk_level || "Moderate"}
+                          score={f.disruption?.disruption_risk_score ?? 0.22}
+                        />
+                        <div className="text-[11px] text-slate-400">
+                          Illustrative delay ~{f.disruption?.avg_delay_mins_illustrative ?? 25}m • Cancel{" "}
+                          {f.disruption?.cancel_rate_pct_illustrative ?? 1.8}%
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between lg:justify-end gap-4">
+                        <div className="text-xl font-black text-slate-900">
+                          Rs.{Number(f.predicted_fare_inr).toLocaleString("en-IN")}
+                        </div>
+                        <button
+                          onClick={() => {
+                            setSelectedFlight(f);
+                            setBookingStatus("");
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Book Now
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Vibrant Showcase Banners (inspired by 3rd screenshot) */}
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {SHOWCASE_BANNERS.map((banner) => (
+                <div
+                  key={banner.title}
+                  onClick={() => {
+                    const u = { ...searchForm, source_city: banner.from, destination_city: banner.to };
+                    setSearchForm(u);
+                    runSearch(u);
+                  }}
+                  className="relative h-44 rounded-3xl overflow-hidden shadow-md cursor-pointer group border border-slate-200"
+                >
+                  <img
+                    src={banner.img}
+                    alt={banner.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                  <div className={"absolute inset-0 bg-gradient-to-r " + banner.gradient + " opacity-85"} />
+                  <div className="relative z-10 h-full p-5 flex flex-col justify-between text-white">
+                    <span className="self-start text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20">
+                      {banner.badge}
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-black">{banner.title}</h3>
+                      <p className="text-xs text-white/90 mt-0.5">{banner.subtitle}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            {/* Colorful Offers & Fare Highlights Strip */}
+            <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2">
+                <Tag className="w-5 h-5 text-rose-600" />
+                <h3 className="text-lg font-extrabold text-slate-900">SmartFare Highlights & Insights</h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {OFFER_CARDS.map((o) => (
+                  <div
+                    key={o.title}
+                    className={"rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3 " + o.accent}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={"text-[10px] font-extrabold px-2.5 py-0.5 rounded-full " + o.badgeCls}>
+                          {o.badge}
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-slate-500">{o.code}</span>
+                      </div>
+                      <h4 className="font-extrabold text-sm text-slate-900">{o.title}</h4>
+                      <p className="text-xs text-slate-600">{o.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (o.tab) {
+                          setActiveTab(o.tab);
+                        } else if (o.action) {
+                          const u = {
+                            ...searchForm,
+                            days_left: o.action.days,
+                            max_stops: o.action.stops,
+                            travel_class: o.action.travelClass,
+                          };
+                          setSearchForm(u);
+                          runSearch(u);
+                        }
+                      }}
+                      className="self-start text-xs font-extrabold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                    >
+                      {o.cta}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Common FAQs Accordion (inspired by 1st screenshot) */}
+            <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-sky-600" />
+                <h3 className="text-lg font-extrabold text-slate-900">Common FAQs About SmartFare</h3>
+              </div>
+              <div className="divide-y divide-slate-200 border-t border-b border-slate-200">
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div key={item.q} className="py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                        className="w-full flex items-center justify-between gap-4 text-left font-bold text-sm text-slate-900 cursor-pointer"
+                      >
+                        <span>{item.q}</span>
+                        <ChevronDown
+                          className={"w-4 h-4 text-slate-500 shrink-0 transition-transform " + (isOpen ? "rotate-180" : "")}
+                        />
+                      </button>
+                      {isOpen && <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed pr-6">{item.a}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </>
+        )}
+
+        {activeTab === "dgca" && (
+          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-5">
+            <h2 className="text-xl font-extrabold flex items-center gap-2">
+              <Scale className="w-5 h-5 text-sky-600" />
+              DGCA Passenger Rights Assistant
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <select
+                value={dgcaScenario}
+                onChange={(e) => setDgcaScenario(e.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"
+              >
+                <option value="delay">Flight Delay</option>
+                <option value="cancellation">Flight Cancellation</option>
+                <option value="denied_boarding">Denied Boarding (Overbooking)</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                max={48}
+                step={0.5}
+                value={delayHours}
+                onChange={(e) => setDelayHours(Number(e.target.value))}
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold"
+              />
+            </div>
+            {dgcaInfo && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <h3 className="font-extrabold mb-2">Passenger Rights - {dgcaInfo.scenario}</h3>
+                  <ul className="list-disc pl-5 space-y-1.5 text-sm">
+                    {(dgcaInfo.passenger_rights || []).map((r, i) => (
+                      <li key={i}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                  <h3 className="font-extrabold mb-2">Action Steps</h3>
+                  <ol className="list-decimal pl-5 space-y-1.5 text-sm">
+                    {(dgcaInfo.action_steps || []).map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ol>
+                </div>
+                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 p-3 rounded-2xl">
+                  {dgcaInfo.disclaimer}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "bookings" && (
+          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+            <h2 className="text-xl font-extrabold">My Trips</h2>
+            {!token && (
+              <button onClick={() => setActiveTab("auth")} className="text-sm text-sky-600 font-bold underline">
+                Sign in to view bookings
+              </button>
+            )}
+            {token && bookings.length === 0 && <p className="text-sm text-slate-500">No bookings yet.</p>}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {bookings.map((b) => (
+                <div key={b.pnr} className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-900 text-white px-4 py-2.5 flex justify-between text-xs font-mono">
+                    <span>{b.airline.replace("_", " ")}</span>
+                    <span>PNR: {b.pnr}</span>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <div className="font-extrabold text-base">
+                      {b.source_city} to {b.destination_city} •{" "}
+                      <span className="text-sky-700">Rs.{Number(b.predicted_fare_inr).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {b.passenger_name} • {b.travel_class}
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <span
+                        className={
+                          "inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold " +
+                          (b.status === "CONFIRMED" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")
+                        }
+                      >
+                        {b.status === "CONFIRMED" ? (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        ) : (
+                          <XCircle className="w-3.5 h-3.5" />
+                        )}
+                        {b.status}
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => downloadBookingPdf(b.pnr, token)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          PDF
+                        </button>
+                        {b.status === "CONFIRMED" && (
+                          <button
+                            onClick={() => handleCancelBooking(b.pnr)}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "auth" && (
+          <div className="max-w-md mx-auto bg-white p-6 rounded-3xl border border-slate-200 shadow-lg space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError("");
+                }}
+                className={
+                  "py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 " +
+                  (authMode === "login" ? "bg-slate-900 text-white" : "bg-slate-100")
+                }
+              >
+                <LogIn className="w-4 h-4" />
+                Login
+              </button>
+              <button
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError("");
+                }}
+                className={
+                  "py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 " +
+                  (authMode === "register" ? "bg-slate-900 text-white" : "bg-slate-100")
+                }
+              >
+                <UserPlus className="w-4 h-4" />
+                Register
+              </button>
+            </div>
+            {authError && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{authError}</p>}
+            {authMsg && <p className="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl">{authMsg}</p>}
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
+              {authMode === "register" && (
+                <input
+                  type="text"
+                  required
+                  placeholder="Full Name"
+                  value={authForm.name}
+                  onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              )}
+              <input
+                type="email"
+                required
+                placeholder="Email Address"
+                value={authForm.email}
+                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min 6 chars)"
+                value={authForm.password}
+                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl text-sm cursor-pointer"
+              >
+                {authMode === "login" ? "Sign In" : "Create Account"}
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {selectedFlight && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold">
+                {selectedFlight.airline.replace("_", " ")} • {selectedFlight.source_city} to{" "}
+                {selectedFlight.destination_city} • Rs.{selectedFlight.predicted_fare_inr}
+              </h3>
+              <button onClick={() => setSelectedFlight(null)}>
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmBooking} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="Passenger Full Name"
+                value={passengerForm.passenger_name}
+                onChange={(e) => setPassengerForm({ ...passengerForm, passenger_name: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+              <input
+                type="email"
+                required
+                placeholder="Passenger Email"
+                value={passengerForm.passenger_email}
+                onChange={(e) => setPassengerForm({ ...passengerForm, passenger_email: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm cursor-pointer"
+              >
+                Confirm & Generate PNR
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <footer className="bg-slate-900 text-slate-400 text-xs py-5 px-4 mt-auto">
+        <div className="max-w-6xl mx-auto flex flex-wrap justify-between gap-2">
+          <span>SmartFare • ML model trained on 2022 flight dataset</span>
+          <span>Disruption scores are illustrative/assumed • DGCA guidance is educational only</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

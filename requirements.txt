@@ -1,0 +1,11 @@
+﻿fastapi
+uvicorn[standard]
+sqlalchemy
+pyjwt
+reportlab
+pydantic[email]
+numpy
+pandas
+scikit-learn
+xgboost
+joblib

@@ -698,7 +698,7 @@ export default function App() {
                   >
                     <div className="space-y-1">
                       <span className="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
-                      <div className="text-base font-black text-slate-900">{r.from} -> {r.to}</div>
+                      <div className="text-base font-black text-slate-900">{r.from} &rarr; {r.to}</div>
                       <p className="text-xs text-slate-600">{r.note}</p>
                     </div>
                     <span className="shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">View Flights</span>

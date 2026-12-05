@@ -49,25 +49,11 @@ const FARE_MODES = [
   { id: "business", label: "Business Cabin", sub: "Priority comfort class", days: 14, stops: "", travelClass: "Business" },
 ];
 
-const SHOWCASE_BANNERS = [
-  {
-    title: "IndiGo & Domestic Trunk Corridors",
-    subtitle: "Compare AI-predicted fares across morning & evening slots",
-    badge: "AI Fare Forecast",
-    gradient: "from-blue-900 via-indigo-800 to-sky-700",
-    img: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=80",
-    from: "Bangalore",
-    to: "Delhi",
-  },
-  {
-    title: "Metro-to-Metro High Frequency",
-    subtitle: "Track how ticket prices shift as departure gets closer",
-    badge: "Trajectory Curve",
-    gradient: "from-rose-900 via-red-800 to-amber-700",
-    img: "https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?auto=format&fit=crop&w=1000&q=80",
-    from: "Mumbai",
-    to: "Bangalore",
-  },
+const POPULAR_ROUTES = [
+  { from: "Bangalore", to: "Delhi", tag: "Top Route", note: "Morning and evening slots - Instant fare forecast", days: 15, stops: "" },
+  { from: "Mumbai", to: "Bangalore", tag: "High Frequency", note: "Quick metro hop - Compare stops and fares", days: 15, stops: "" },
+  { from: "Delhi", to: "Mumbai", tag: "Business and Leisure", note: "Frequent daily departures - Price trend", days: 15, stops: "" },
+  { from: "Bangalore", to: "Mumbai", tag: "Popular Pick", note: "Direct and connecting options - Fare insight", days: 15, stops: "" },
 ];
 
 const OFFER_CARDS = [
@@ -691,36 +677,34 @@ export default function App() {
                 })}
               </div>
             )}
-
-            {/* Vibrant Showcase Banners (inspired by 3rd screenshot) */}
-            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SHOWCASE_BANNERS.map((banner) => (
-                <div
-                  key={banner.title}
-                  onClick={() => {
-                    const u = { ...searchForm, source_city: banner.from, destination_city: banner.to };
-                    setSearchForm(u);
-                    runSearch(u);
-                  }}
-                  className="relative h-44 rounded-3xl overflow-hidden shadow-md cursor-pointer group border border-slate-200"
-                >
-                  <img
-                    src={banner.img}
-                    alt={banner.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className={"absolute inset-0 bg-gradient-to-r " + banner.gradient + " opacity-85"} />
-                  <div className="relative z-10 h-full p-5 flex flex-col justify-between text-white">
-                    <span className="self-start text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20">
-                      {banner.badge}
-                    </span>
-                    <div>
-                      <h3 className="text-lg font-black">{banner.title}</h3>
-                      <p className="text-xs text-white/90 mt-0.5">{banner.subtitle}</p>
-                    </div>
-                  </div>
+            {/* Popular Places and Routes Cards */}
+            <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900">Popular Routes and Places</h3>
+                  <p className="text-xs text-slate-500">Click any route card to load predicted flight details immediately</p>
                 </div>
-              ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {POPULAR_ROUTES.map((r) => (
+                  <div
+                    key={r.from + "-" + r.to}
+                    onClick={() => {
+                      const u = { ...searchForm, source_city: r.from, destination_city: r.to, days_left: r.days, max_stops: r.stops };
+                      setSearchForm(u);
+                      runSearch(u);
+                    }}
+                    className="rounded-2xl border border-slate-200 bg-slate-50 hover:bg-sky-50/60 hover:border-sky-300 p-4 transition cursor-pointer flex items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <span className="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
+                      <div className="text-base font-black text-slate-900">{r.from} -> {r.to}</div>
+                      <p className="text-xs text-slate-600">{r.note}</p>
+                    </div>
+                    <span className="shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">View Flights</span>
+                  </div>
+                ))}
+              </div>
             </section>
 
             {/* Colorful Offers & Fare Highlights Strip */}

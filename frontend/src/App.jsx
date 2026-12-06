@@ -278,6 +278,41 @@ const LIVE_SHOWCASE_ADS = [
   },
 ];
 
+function ShowcaseAdsStrip({ onPick }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+      {LIVE_SHOWCASE_ADS.map((ad) => (
+        <div
+          key={ad.id}
+          className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white min-h-[156px] flex items-end p-4 shadow-xs"
+        >
+          <img
+            src={ad.image}
+            alt={ad.title}
+            className="absolute inset-0 w-full h-full object-cover opacity-55"
+          />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3 w-full">
+            <div>
+              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black tracking-wider uppercase mb-1">
+                {ad.badge}
+              </span>
+              <div className="text-base font-extrabold leading-snug">{ad.title}</div>
+              <div className="text-xs text-slate-200 mt-0.5">{ad.subtitle}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onPick && onPick(ad)}
+              className="shrink-0 px-3.5 py-2 rounded-lg bg-white text-slate-900 hover:bg-sky-50 text-xs font-black cursor-pointer"
+            >
+              {ad.cta}
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function FlightOtaCard({ flight, fromCode = "DEL", toCode = "BOM", onSelect }) {
   const [openDetails, setOpenDetails] = React.useState(false);
   const rawCode = String(flight?.flight_number || flight?.code || "6E-864");
@@ -1299,7 +1334,8 @@ function SmartFareInnerApp() {
             </form>
           </div>
         )}
-      </main>
+            <ShowcaseAdsStrip onPick={() => { const el = document.getElementById("popular-routes"); if (el) el.scrollIntoView({ behavior: "smooth" }); }} />
+    </main>
 
       {selectedFlight && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">

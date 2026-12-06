@@ -367,6 +367,611 @@ function computeRoundTripFare(baseFare, paxCount = 1, fareType = "Regular") {
   return { outboundFare, returnFare, perAdultRoundTrip, totalRoundTrip, strikePerAdult };
 }
 
+const LAYOVER_CITIES_LIST = [
+  "Ahmedabad", "Indore", "Vadodara",
+  "Bagdogra", "Jaipur", "Varanasi",
+  "Bengaluru", "Jodhpur",
+  "Bhopal", "Kochi",
+  "Bhubaneswar", "Lucknow",
+  "Chandigarh", "Nagpur",
+  "Dehradun", "Patna",
+  "Goa (North)", "Rajkot",
+  "Goa (South)", "Ranchi",
+  "Hyderabad", "Udaipur",
+];
+
+function SmartFiltersSidebar({
+  fromCity = "New Delhi",
+  toCity = "Mumbai",
+  onFilterChange,
+}) {
+  const [aiQuery, setAiQuery] = React.useState("");
+  const [popNonStop, setPopNonStop] = React.useState(false);
+  const [hideNearby, setHideNearby] = React.useState(false);
+  const [popOneStop, setPopOneStop] = React.useState(false);
+  const [maxPrice, setMaxPrice] = React.useState(42000);
+  const [selectedAirlines, setSelectedAirlines] = React.useState([]);
+  const [onwardMode, setOnwardMode] = React.useState("Arrival");
+  const [returnMode, setReturnMode] = React.useState("Arrival");
+  const [selectedAirports, setSelectedAirports] = React.useState([]);
+  const [maxDurationHrs, setMaxDurationHrs] = React.useState(23.5);
+  const [maxLayoverHrs, setMaxLayoverHrs] = React.useState(20);
+  const [layoverSearch, setLayoverSearch] = React.useState("");
+  const [selectedLayovers, setSelectedLayovers] = React.useState([]);
+  const [depWindow, setDepWindow] = React.useState(24);
+  const [arrWindow, setArrWindow] = React.useState(24);
+  const [aircraftSize, setAircraftSize] = React.useState("");
+  const [showLayoverModal, setShowLayoverModal] = React.useState(false);
+  const [openSections, setOpenSections] = React.useState({
+    popular: true,
+    price: true,
+    hacks: false,
+    airlines: true,
+    baggage: false,
+    onward: true,
+    stops: true,
+    returnJourney: true,
+  });
+
+  const toggleSec = (k) =>
+    setOpenSections((prev) => ({ ...prev, [k]: !prev[k] }));
+
+  const toggleItem = (arr, setter, val) => {
+    setter(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
+  };
+
+  const applyAiHint = (hint) => {
+    setAiQuery(hint);
+    if (hint.toLowerCase().includes("morning")) {
+      setDepWindow(12);
+    } else if (hint.toLowerCase().includes("lowest")) {
+      setMaxPrice(12000);
+    }
+    if (onFilterChange) onFilterChange({ aiQuery: hint, maxPrice });
+  };
+
+  const filteredLayovers = LAYOVER_CITIES_LIST.filter((c) =>
+    c.toLowerCase().includes(layoverSearch.trim().toLowerCase())
+  );
+
+  return (
+    <aside className="space-y-4 text-slate-800">
+      {/* Smart Filters AI Box */}
+      <div className="bg-white rounded-2xl border border-sky-200/90 shadow-xs p-4 space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
+        <div className="flex items-center gap-2">
+          <span className="w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 via-sky-500 to-indigo-500 text-white flex items-center justify-center text-xs font-black shadow-xs">
+            ✦
+          </span>
+          <div>
+            <div className="text-sm font-black text-slate-900 leading-none">
+              Smart Filters
+            </div>
+            <div className="text-[11px] font-semibold text-sky-700 mt-0.5">
+              Powered by SmartFare AI
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 bg-white border border-sky-200 rounded-xl px-2.5 py-2 focus-within:border-sky-500">
+          <input
+            type="text"
+            value={aiQuery}
+            onChange={(e) => setAiQuery(e.target.value)}
+            placeholder="Type your flight preference"
+            className="w-full text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => applyAiHint(aiQuery || "Fastest non-stop")}
+            className="w-7 h-7 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center shrink-0 cursor-pointer"
+            title="Apply Smart Filter"
+          >
+            ➤
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {["Flights with check-in baggage", "Morning departures", "Lowest fare"].map(
+            (chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => applyAiHint(chip)}
+                className="px-2.5 py-1 rounded-lg bg-sky-100/80 hover:bg-sky-200/80 text-sky-900 text-[11px] font-bold transition cursor-pointer"
+              >
+                {chip}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Popular Filters */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <button
+          type="button"
+          onClick={() => toggleSec("popular")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Popular Filters</span>
+          <span className="text-xs text-slate-500">
+            {openSections.popular ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {openSections.popular && (
+          <div className="space-y-2.5 text-xs">
+            {[
+              { label: "Non Stop", count: 203, val: popNonStop, set: setPopNonStop },
+              { label: "Hide Nearby Airports", count: 76, val: hideNearby, set: setHideNearby },
+              { label: "1 Stop", count: 348, val: popOneStop, set: setPopOneStop },
+            ].map((row) => (
+              <label
+                key={row.label}
+                className="flex items-center justify-between gap-2 cursor-pointer select-none"
+              >
+                <span className="flex items-center gap-2 font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={row.val}
+                    onChange={(e) => row.set(e.target.checked)}
+                    className="w-4 h-4 accent-sky-600 rounded cursor-pointer"
+                  />
+                  <span>{row.label}</span>
+                </span>
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-[11px]">
+                  {row.count}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Price Range */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <button
+          type="button"
+          onClick={() => toggleSec("price")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Price Range</span>
+          <span className="text-xs text-slate-500">
+            {openSections.price ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {openSections.price && (
+          <div className="space-y-2">
+            <input
+              type="range"
+              min={4500}
+              max={50000}
+              step={500}
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              className="w-full accent-sky-600 cursor-pointer"
+            />
+            <div className="flex items-center justify-between text-xs font-extrabold">
+              <span className="text-sky-700">₹6,000</span>
+              <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200">
+                Up to ₹{maxPrice.toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Travel Hacks */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => toggleSec("hacks")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Travel Hacks</span>
+          <span className="text-xs text-slate-500">
+            {openSections.hacks ? "⌃" : "⌄"}
+          </span>
+        </button>
+        {openSections.hacks && (
+          <div className="space-y-2 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" className="accent-emerald-600" />
+              <span className="text-emerald-800">Self-Transfer Combo Saver</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" className="accent-amber-600" />
+              <span className="text-amber-800">Free Date Change / Fare Lock</span>
+            </label>
+          </div>
+        )}
+      </div>
+
+      {/* Airlines */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <button
+          type="button"
+          onClick={() => toggleSec("airlines")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Airlines</span>
+          <span className="text-xs text-slate-500">
+            {openSections.airlines ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {openSections.airlines && (
+          <div className="space-y-2.5 text-xs">
+            {[
+              { name: "Air India", code: "AI", count: 118, dot: "bg-rose-600" },
+              { name: "Air India Express", code: "IX", count: 94, dot: "bg-orange-500" },
+              { name: "Akasa Air", code: "QP", count: 33, dot: "bg-amber-500" },
+              { name: "IndiGo", code: "6E", count: 306, dot: "bg-blue-700" },
+            ].map((al) => (
+              <label
+                key={al.name}
+                className="flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={selectedAirlines.includes(al.name)}
+                    onChange={() =>
+                      toggleItem(selectedAirlines, setSelectedAirlines, al.name)
+                    }
+                    className="w-4 h-4 accent-sky-600 cursor-pointer"
+                  />
+                  <span className={`w-2.5 h-2.5 rounded-full ${al.dot}`} />
+                  <span>{al.name}</span>
+                </span>
+                <span className="text-slate-500 font-bold">{al.count}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Baggage */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-2">
+        <button
+          type="button"
+          onClick={() => toggleSec("baggage")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Baggage</span>
+          <span className="text-xs text-slate-500">
+            {openSections.baggage ? "⌃" : "⌄"}
+          </span>
+        </button>
+        {openSections.baggage && (
+          <div className="text-xs text-slate-600 space-y-1.5">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" className="accent-sky-600" />
+              <span>15kg Check-in Included</span>
+            </label>
+          </div>
+        )}
+      </div>
+
+      {/* Onward Journey Airports */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <button
+          type="button"
+          onClick={() => toggleSec("onward")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Onward Journey</span>
+          <span className="text-xs text-slate-500">
+            {openSections.onward ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {openSections.onward && (
+          <div className="space-y-3 text-xs">
+            <div className="text-[11px] font-extrabold text-slate-600">Airports</div>
+            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 font-bold">
+              {["Arrival", "Departure"].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setOnwardMode(m)}
+                  className={`py-1.5 rounded-lg transition cursor-pointer ${
+                    onwardMode === m
+                      ? "bg-sky-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            {[
+              { label: "Chhatrapati Shivaji International Airport", count: 523 },
+              { label: "Navi Mumbai International Airport (25Km)", count: 300 },
+            ].map((ap) => (
+              <label
+                key={ap.label}
+                className="flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-start gap-2 font-semibold text-slate-700 leading-snug">
+                  <input
+                    type="checkbox"
+                    checked={selectedAirports.includes(ap.label)}
+                    onChange={() =>
+                      toggleItem(selectedAirports, setSelectedAirports, ap.label)
+                    }
+                    className="mt-0.5 accent-sky-600 cursor-pointer"
+                  />
+                  <span>{ap.label}</span>
+                </span>
+                <span className="text-slate-500 font-bold shrink-0">{ap.count}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Stops and Duration + Layover Airports + Time & Price + Aircraft Size */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-4 text-xs">
+        <div className="font-black text-sm text-slate-900">Stops and Duration</div>
+
+        <div className="space-y-2">
+          <div className="text-[11px] font-bold text-slate-600">Stops</div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPopNonStop((v) => !v)}
+              className={`py-2 px-2.5 rounded-xl border font-bold cursor-pointer ${
+                popNonStop
+                  ? "border-sky-600 bg-sky-50 text-sky-800"
+                  : "border-slate-200 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              Non Stop (379)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPopOneStop((v) => !v)}
+              className={`py-2 px-2.5 rounded-xl border font-bold cursor-pointer ${
+                popOneStop
+                  ? "border-sky-600 bg-sky-50 text-sky-800"
+                  : "border-slate-200 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              1 Stop (451)
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex justify-between font-bold text-slate-700">
+            <span>Duration</span>
+            <span className="text-sky-700">Up to {maxDurationHrs}h</span>
+          </div>
+          <input
+            type="range"
+            min={2}
+            max={24}
+            step={0.5}
+            value={maxDurationHrs}
+            onChange={(e) => setMaxDurationHrs(Number(e.target.value))}
+            className="w-full accent-sky-600 cursor-pointer"
+          />
+          <div className="flex justify-between text-[11px] text-slate-500">
+            <span>2h</span>
+            <span>23h 30m</span>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex justify-between font-bold text-slate-700">
+            <span>Layover Duration</span>
+            <span className="text-sky-700">Up to {maxLayoverHrs}h</span>
+          </div>
+          <input
+            type="range"
+            min={1}
+            max={20}
+            step={0.5}
+            value={maxLayoverHrs}
+            onChange={(e) => setMaxLayoverHrs(Number(e.target.value))}
+            className="w-full accent-sky-600 cursor-pointer"
+          />
+          <div className="flex justify-between text-[11px] text-slate-500">
+            <span>1h 30m</span>
+            <span>20h</span>
+          </div>
+        </div>
+
+        {/* Layover Airports Trigger */}
+        <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <span className="font-black text-slate-900">
+            Layover Airports{" "}
+            {selectedLayovers.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px]">
+                {selectedLayovers.length}
+              </span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowLayoverModal((v) => !v)}
+            className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold cursor-pointer"
+          >
+            {showLayoverModal ? "Close" : "Select"}
+          </button>
+        </div>
+
+        {showLayoverModal && (
+          <div className="p-3 rounded-xl border border-sky-200 bg-sky-50/40 space-y-2.5">
+            <input
+              type="text"
+              value={layoverSearch}
+              onChange={(e) => setLayoverSearch(e.target.value)}
+              placeholder="Search layover city..."
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-sky-500"
+            />
+            <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+              {filteredLayovers.map((city) => (
+                <label
+                  key={city}
+                  className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedLayovers.includes(city)}
+                    onChange={() =>
+                      toggleItem(selectedLayovers, setSelectedLayovers, city)
+                    }
+                    className="accent-sky-600"
+                  />
+                  <span className="truncate">{city}</span>
+                </label>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLayoverModal(false)}
+              className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black text-[11px] tracking-wider uppercase cursor-pointer"
+            >
+              APPLY FILTERS
+            </button>
+          </div>
+        )}
+
+        {/* Time and Price */}
+        <div className="pt-2 border-t border-slate-100 space-y-2.5">
+          <div className="font-black text-slate-900">Time and Price</div>
+          <div>
+            <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+              <span>Departure From {fromCity}</span>
+              <span>00:00 - {String(depWindow).padStart(2, "0")}:00</span>
+            </div>
+            <input
+              type="range"
+              min={4}
+              max={24}
+              step={2}
+              value={depWindow}
+              onChange={(e) => setDepWindow(Number(e.target.value))}
+              className="w-full accent-sky-600 cursor-pointer"
+            />
+            <div className="flex justify-between text-[10px] text-slate-400">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+              <span>Arrival at {toCity}</span>
+              <span>00:00 - {String(arrWindow).padStart(2, "0")}:00</span>
+            </div>
+            <input
+              type="range"
+              min={4}
+              max={24}
+              step={2}
+              value={arrWindow}
+              onChange={(e) => setArrWindow(Number(e.target.value))}
+              className="w-full accent-sky-600 cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* Aircraft Size */}
+        <div className="pt-2 border-t border-slate-100 space-y-2">
+          <div className="font-black text-slate-900">Aircraft Size</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: "Small / Mid - size aircraft (541)", val: "small-mid" },
+              { label: "Large Aircraft (281)", val: "large" },
+            ].map((ac) => (
+              <button
+                key={ac.val}
+                type="button"
+                onClick={() =>
+                  setAircraftSize((prev) => (prev === ac.val ? "" : ac.val))
+                }
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                  aircraftSize === ac.val
+                    ? "border-sky-600 bg-sky-50 text-sky-800"
+                    : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {ac.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Return Journey */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3 text-xs">
+        <button
+          type="button"
+          onClick={() => toggleSec("returnJourney")}
+          className="w-full flex items-center justify-between text-sm font-black text-slate-900 cursor-pointer"
+        >
+          <span>Return Journey</span>
+          <span className="text-xs text-slate-500">
+            {openSections.returnJourney ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {openSections.returnJourney && (
+          <div className="space-y-2.5">
+            <div className="text-[11px] font-extrabold text-slate-600">Airports</div>
+            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 font-bold">
+              {["Arrival", "Departure"].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setReturnMode(m)}
+                  className={`py-1.5 rounded-lg transition cursor-pointer ${
+                    returnMode === m
+                      ? "bg-sky-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            {[
+              { label: "Hindon Airport (32Km)", count: 283 },
+              { label: "Indira Gandhi International Airport", count: 543 },
+              { label: "Noida International Airport (71Km)", count: 283 },
+            ].map((ap) => (
+              <label
+                key={ap.label}
+                className="flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-start gap-2 font-semibold text-slate-700 leading-snug">
+                  <input
+                    type="checkbox"
+                    checked={selectedAirports.includes(ap.label)}
+                    onChange={() =>
+                      toggleItem(selectedAirports, setSelectedAirports, ap.label)
+                    }
+                    className="mt-0.5 accent-sky-600 cursor-pointer"
+                  />
+                  <span>{ap.label}</span>
+                </span>
+                <span className="text-slate-500 font-bold shrink-0">{ap.count}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 function RoundTripComparisonBoard({
   fromCode = "DEL",
   toCode = "BOM",
@@ -1610,7 +2215,7 @@ function SmartFareInnerApp() {
           </div>
         )}
             <ShowcaseAdsStrip onPick={() => { const el = document.getElementById("popular-routes"); if (el) el.scrollIntoView({ behavior: "smooth" }); }} />
-          <RoundTripComparisonBoard
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start my-5"><div className="xl:col-span-4"><SmartFiltersSidebar fromCity={typeof origin === "string" && origin ? origin : "New Delhi"} toCity={typeof destination === "string" && destination ? destination : "Mumbai"} /></div><div className="xl:col-span-8"><RoundTripComparisonBoard
         fromCode={typeof origin === "string" && origin ? origin : "DEL"}
         toCode={typeof destination === "string" && destination ? destination : "BOM"}
         departDate={typeof departureDate === "string" && departureDate ? departureDate : "2026-12-08"}
@@ -1619,6 +2224,8 @@ function SmartFareInnerApp() {
         fareType={typeof fareType === "string" ? fareType : "Regular"}
         flights={Array.isArray(flights) ? flights : []}
       />
+        </div>
+      </div>
     </main>
 
       {selectedFlight && (

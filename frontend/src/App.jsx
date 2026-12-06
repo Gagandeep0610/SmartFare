@@ -187,6 +187,184 @@ const DESTINATION_MEDIA = {
   Bengaluru: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=800&q=75",
 };
 
+const AIRLINE_META = {
+  "6E": {
+    name: "IndiGo",
+    accent: "#1d4ed8",
+    bg: "#1e3a8a",
+    offer: "Special Rupay Card deals*",
+    lockFee: 891,
+    kind: "indigo",
+  },
+  IX: {
+    name: "Air India Express",
+    accent: "#ea580c",
+    bg: "#fff7ed",
+    offer: "Free Seat with VISA Signature*",
+    lockFee: 889,
+    kind: "ix",
+  },
+  AI: {
+    name: "Air India",
+    accent: "#b91c1c",
+    bg: "#fef2f2",
+    offer: "Priority Cabin & Zero Convenience Fee*",
+    lockFee: 949,
+    kind: "ai",
+  },
+  QP: {
+    name: "Akasa Air",
+    accent: "#f97316",
+    bg: "#fff7ed",
+    offer: "Flat 12% OFF on Select Cards*",
+    lockFee: 799,
+    kind: "qp",
+  },
+  SG: {
+    name: "SpiceJet",
+    accent: "#dc2626",
+    bg: "#fef2f2",
+    offer: "Hot Meal Bundle Savings*",
+    lockFee: 749,
+    kind: "sg",
+  },
+};
+
+function AirlineBrandSymbol({ code = "6E" }) {
+  const prefix = String(code || "6E").slice(0, 2).toUpperCase();
+  const meta = AIRLINE_META[prefix] || AIRLINE_META["6E"];
+
+  if (meta.kind === "ix") {
+    return (
+      <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
+        <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
+          <path d="M8 8L28 28M28 8L8 28" stroke="#f97316" strokeWidth="4.2" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+      style={{ backgroundColor: meta.bg }}
+    >
+      <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
+        <path
+          d="M18 5L21.5 14.5L31 18L21.5 21.5L18 31L14.5 21.5L5 18L14.5 14.5L18 5Z"
+          fill="#ffffff"
+        />
+      </svg>
+    </div>
+  );
+}
+
+const LIVE_SHOWCASE_ADS = [
+  {
+    id: "ad-goa",
+    badge: "WEEKEND ESCAPE",
+    title: "Sunlit Coastal Routes from ₹3,499",
+    subtitle: "Morning departures with flexible rescheduling & instant fare lock.",
+    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80",
+    cta: "Explore Coastal Deals",
+  },
+  {
+    id: "ad-sky",
+    badge: "CLASSIC CABIN PASS",
+    title: "Smooth Non-Stop Skies Across India",
+    subtitle: "Compare live timings, cabin perks, and card savings in one view.",
+    image: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=900&q=80",
+    cta: "Compare Timings",
+  },
+];
+
+function FlightOtaCard({ flight, fromCode = "DEL", toCode = "BOM", onSelect }) {
+  const [openDetails, setOpenDetails] = React.useState(false);
+  const rawCode = String(flight?.flight_number || flight?.code || "6E-864");
+  const prefix = rawCode.slice(0, 2).toUpperCase();
+  const meta = AIRLINE_META[prefix] || AIRLINE_META["6E"];
+  const depTime = flight?.departure_time || flight?.dep_time || "15:30";
+  const arrTime = flight?.arrival_time || flight?.arr_time || "18:00";
+  const duration = flight?.duration || "02h 30m";
+  const stops = flight?.stops_label || (flight?.stops ? `${flight.stops} stop` : "Non stop");
+  const fare = Number(flight?.predicted_fare || flight?.fare || flight?.price || 15266);
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition overflow-hidden">
+      <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div className="lg:col-span-4 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <AirlineBrandSymbol code={rawCode} />
+            <div className="min-w-0">
+              <div className="font-extrabold text-slate-900 text-base truncate">
+                {flight?.airline || meta.name}
+              </div>
+              <div className="text-xs font-medium text-slate-500">{rawCode}</div>
+            </div>
+          </div>
+          <div className="text-xs font-semibold text-slate-700">{flight?.offer || meta.offer}</div>
+          <button
+            type="button"
+            onClick={() => setOpenDetails((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+          >
+            <span>{openDetails ? "Hide flight details" : "More flight details"}</span>
+            <span>{openDetails ? "^" : "v"}</span>
+          </button>
+        </div>
+
+        <div className="lg:col-span-5 flex items-center justify-between gap-2 sm:px-3">
+          <div>
+            <div className="text-xl font-black text-slate-900 leading-tight">{depTime}</div>
+            <div className="text-xs font-semibold text-slate-500 mt-0.5">{flight?.origin || fromCode}</div>
+          </div>
+
+          <div className="flex-1 max-w-[140px] text-center px-2">
+            <div className="text-xs font-bold text-slate-600">{duration}</div>
+            <div className="h-[1px] bg-slate-300 my-1.5" />
+            <div className="text-[11px] font-medium text-slate-500">{stops}</div>
+          </div>
+
+          <div className="text-right">
+            <div className="text-xl font-black text-slate-900 leading-tight">{arrTime}</div>
+            <div className="text-xs font-semibold text-slate-500 mt-0.5">{flight?.destination || toCode}</div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3 flex flex-col lg:items-end justify-between gap-2 border-t lg:border-t-0 lg:border-l border-slate-100 pt-3 lg:pt-0 lg:pl-4">
+          <div className="flex lg:flex-col items-center lg:items-end justify-between w-full gap-2">
+            <div className="text-xl font-black text-slate-900">
+              ₹ {fare.toLocaleString("en-IN")}
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelect && onSelect(flight)}
+              className="px-4 py-2 rounded-lg border-2 border-sky-600 text-sky-700 hover:bg-sky-600 hover:text-white text-xs font-black tracking-wide uppercase transition cursor-pointer"
+            >
+              VIEW PRICES
+            </button>
+          </div>
+          <div className="text-xs font-bold text-emerald-700 truncate max-w-full">
+            Flat 10% OFF on select bank cards*
+          </div>
+        </div>
+      </div>
+
+      {openDetails && (
+        <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+          <span>Cabin: {flight?.cabin || "Economy"} · Baggage: 15kg Check-in + 7kg Cabin</span>
+          <span className="font-semibold text-slate-800">DGCA Delay & Refund Protection Eligible</span>
+        </div>
+      )}
+
+      <div className="px-4 py-2 bg-sky-50/80 border-t border-sky-100 flex items-center justify-between text-xs font-bold text-sky-900">
+        <span>Lock this price @ ₹ {flight?.lock_price || meta.lockFee}</span>
+        <span>Instant Fare Hold -&gt;</span>
+      </div>
+    </div>
+  );
+}
+
 function SmartFareInnerApp() {
   const [meta, setMeta] = useState(FALLBACK_META);
   const [activeTab, setActiveTab] = useState("search");

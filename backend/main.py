@@ -398,3 +398,52 @@ def download_booking_pdf(
         headers={"Content-Disposition": f'attachment; filename="SmartFare_{booking.pnr}.pdf"'},
     )
 
+
+
+@app.get("/api/bookings/{pnr}/procedures-pdf")
+def airport_procedures_pdf(pnr: str):
+    from fastapi.responses import Response
+    clean_pnr = re.sub(r"[^A-Za-z0-9_-]", "", pnr or "")
+    lines = [
+        f"SMARTFARE - AIRPORT PROCEDURES GUIDE (PNR: {clean_pnr})",
+        "1. Arrive 2-3 hrs early; complete web check-in and bag tag drop in advance.",
+        "2. Carry valid photo ID and boarding pass; keep power banks in cabin baggage.",
+        "3. Report to boarding gate 45 mins prior; check DGCA rules for delays.",
+    ]
+    stream = "BT /F1 11 Tf 45 740 Td 18 TL " + " ".join(
+        "(" + ln.replace("(", "[").replace(")", "]") + ") Tj T*" for ln in lines
+    ) + " ET"
+    pdf = (
+        "%PDF-1.4
+"
+        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+"
+        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+"
+        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+"
+        f"4 0 obj << /Length {len(stream)} >> stream
+{stream}
+endstream endobj
+"
+        "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+"
+        "xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000240 00000 n 
+0000000410 00000 n 
+"
+        "trailer << /Size 6 /Root 1 0 R >>
+startxref
+480
+%%EOF"
+    ).encode("latin-1", errors="replace")
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="SmartFare_Airport_Procedures_{clean_pnr}.pdf"'},
+    )

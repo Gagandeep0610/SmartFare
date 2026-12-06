@@ -136,7 +136,6 @@ function RiskBadge({ level, score }) {
   );
 }
 
-export default 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 function addDaysIso(n) {
   const dt = new Date();
@@ -224,7 +223,7 @@ const DESTINATION_MEDIA = {
   Bengaluru: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=800&q=75",
 };
 
-function App() {
+export default function App() {
   const [meta, setMeta] = useState(FALLBACK_META);
   const [activeTab, setActiveTab] = useState("search");
   const [fareMode, setFareMode] = useState("regular");

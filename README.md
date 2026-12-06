@@ -8,6 +8,8 @@ Full-stack flight fare search, fare trajectory tracking, PNR booking, and DGCA p
 ## Key Features
 - **Flight Search & Popular Routes:** Search flights across Indian cities, filter by stops and travel class, and explore popular routes.
 - **Fare Trajectory Analysis:** Switch fare day modes and view fare movement trends before booking.
+- **Fare Alerts & Price Watchlist:** Create, pause, and delete browser-saved INR target alerts for a selected route, airline, and trip type, with live fare threshold indicators.
+- **Fare History & Price Trend:** Review deterministic fare estimates around the selected departure date with minimum, average, current fare, and trend-low signals.
 - **User Auth & Bookings:** Register/login, book flights with generated PNRs, view bookings under *My Bookings*, download PDF tickets, and cancel bookings.
 - **DGCA Delay & Disruption Guidance:** Get passenger rights and compensation guidance based on delay duration and scenario.
 - **Production-Safe API Handling:** Client-side API_BASE validation ensures reliable backend routing in production builds.

@@ -1,0 +1,12 @@
+# SmartFare
+
+> Domestic Flight Fare Forecasting, Price Trajectory Insights & DGCA Passenger Rights Assistant for Indian routes.
+
+## Core Features
+- Domestic flight fare forecasting across major Indian routes (Bengaluru, Delhi, Mumbai, Goa).
+- One-way and round-trip search with departure countdowns and airline insights.
+- DGCA passenger rights guide for flight delays, cancellations, refunds, and boarding denial.
+- Booking management with PNR lookup and airport procedure checklists.
+
+## Canonical URL
+https://smart-fare-blue.vercel.app/

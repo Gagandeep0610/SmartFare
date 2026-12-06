@@ -464,7 +464,7 @@ function SmartFareInnerApp() {
             XGBoost Fare Engine (R2 ~ 0.945) • Instant PDF E-Tickets
           </div>
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight max-w-2xl">
-            Domestic Flight Fare Forecasting, Made Simple.
+            <h1>Domestic Flight Fare Forecasting, Made Simple.</h1>
           </h1>
           <p className="text-sm text-slate-200 mt-1.5 max-w-xl">
             Search routes, explore price trajectories before booking, check illustrative disruption risk, and review DGCA passenger rights.

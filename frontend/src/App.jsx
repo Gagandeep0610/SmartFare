@@ -165,42 +165,6 @@ function AirlineBrandLogo({ airline }) {
       <span className="text-[11px] font-black leading-none">{cfg.label}</span>
       <span className="text-[8px] opacity-90 leading-tight mt-0.5 truncate max-w-[38px]">{cfg.name.split(" ")[0]}</span>
 
-      {showSigninModal && !user && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black text-slate-900">Sign In to SmartFare</h3>
-              <button
-                type="button"
-                onClick={() => setShowSigninModal(false)}
-                className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                Continue as Guest
-              </button>
-            </div>
-            <p className="text-xs text-slate-600">Sign in to save trips, view PNRs, and receive instant SMS + Airport Procedures PDF alerts.</p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSigninModal(false);
-                  setActiveTab("auth");
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
-              >
-                Go to Sign In / Register
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSigninModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
-              >
-                Later
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );
@@ -1236,6 +1200,42 @@ class SmartFareErrorBoundary extends React.Component {
               Reload SmartFare
             </button>
           </div>
+      {showSigninModal && !user && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-slate-900">Sign In to SmartFare</h3>
+              <button
+                type="button"
+                onClick={() => setShowSigninModal(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Continue as Guest
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">Sign in to save trips, view PNRs, and receive instant SMS + Airport Procedures PDF alerts.</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSigninModal(false);
+                  setActiveTab("auth");
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Go to Sign In / Register
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSigninModal(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
         </div>
       );
     }

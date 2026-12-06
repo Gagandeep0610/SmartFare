@@ -1,4 +1,8 @@
-﻿const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
+﻿const RAW_API_BASE = (import.meta.env.VITE_API_BASE || "").trim();
+const API_BASE = (/^https?:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(RAW_API_BASE)
+  ? RAW_API_BASE
+  : "https://smartfare-vn3w.onrender.com"
+).replace(/\/$/, "");
 
 export async function apiRequest(path, options) {
   const method = (options && options.method) || "GET";

@@ -136,7 +136,95 @@ function RiskBadge({ level, score }) {
   );
 }
 
-export default function App() {
+export default 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+function addDaysIso(n) {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + Math.max(1, Number(n) || 1));
+  return dt.toISOString().slice(0, 10);
+}
+function calcDaysLeft(isoDate) {
+  if (!isoDate) return 1;
+  const diff = Math.round((new Date(isoDate + "T00:00:00") - new Date(TODAY_ISO + "T00:00:00")) / 86400000);
+  return Math.max(1, diff || 1);
+}
+function AirlineBrandLogo({ airline }) {
+  const key = (airline || "").toLowerCase();
+  const cfg = key.includes("indigo")
+    ? { label: "6E", name: "IndiGo", bg: "bg-blue-700", ring: "border-blue-300" }
+    : key.includes("air_india") || key === "air india"
+    ? { label: "AI", name: "Air India", bg: "bg-rose-700", ring: "border-amber-300" }
+    : key.includes("airasia")
+    ? { label: "AK", name: "AirAsia", bg: "bg-red-600", ring: "border-red-200" }
+    : key.includes("vistara")
+    ? { label: "UK", name: "Vistara", bg: "bg-purple-900", ring: "border-amber-300" }
+    : key.includes("spicejet")
+    ? { label: "SG", name: "SpiceJet", bg: "bg-red-700", ring: "border-rose-200" }
+    : { label: "SF", name: airline || "Flight", bg: "bg-slate-800", ring: "border-slate-300" };
+  return (
+    <div className={"w-11 h-11 rounded-2xl border-2 flex flex-col items-center justify-center text-white shadow-xs shrink-0 " + cfg.bg + " " + cfg.ring}>
+      <span className="text-[11px] font-black leading-none">{cfg.label}</span>
+      <span className="text-[8px] opacity-90 leading-tight mt-0.5 truncate max-w-[38px]">{cfg.name.split(" ")[0]}</span>
+
+      {showSigninModal && !user && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-slate-900">Sign In to SmartFare</h3>
+              <button
+                type="button"
+                onClick={() => setShowSigninModal(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Continue as Guest
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">Sign in to save trips, view PNRs, and receive instant SMS + Airport Procedures PDF alerts.</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSigninModal(false);
+                  setActiveTab("auth");
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Go to Sign In / Register
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSigninModal(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+function TakeoffCountdown({ daysLeft, tickMs }) {
+  const totalSec = Math.max(60, (Number(daysLeft) || 1) * 86400 - Math.floor((tickMs / 1000) % 86400));
+  const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+      Takeoff in {hrs}:{mins}:{secs}
+    </span>
+  );
+}
+const DESTINATION_MEDIA = {
+  Goa: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=800&q=75",
+  Mumbai: "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=800&q=75",
+  Delhi: "https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=800&q=75",
+  Bengaluru: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=800&q=75",
+};
+
+function App() {
   const [meta, setMeta] = useState(FALLBACK_META);
   const [activeTab, setActiveTab] = useState("search");
   const [fareMode, setFareMode] = useState("regular");
@@ -177,6 +265,17 @@ export default function App() {
   const [bookingStatus, setBookingStatus] = useState("");
   const [bookings, setBookings] = useState([]);
 
+  const [tripType, setTripType] = useState("one_way");
+  const [departureDate, setDepartureDate] = useState(() => addDaysIso(7));
+  const [returnDate, setReturnDate] = useState(() => addDaysIso(12));
+  const [showSigninModal, setShowSigninModal] = useState(() => !localStorage.getItem("smartfare_token"));
+  const [smsAlert, setSmsAlert] = useState(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const computedDaysLeft = calcDaysLeft(departureDate);
   const [dgcaScenario, setDgcaScenario] = useState("delay");
   const [delayHours, setDelayHours] = useState(4);
   const [dgcaInfo, setDgcaInfo] = useState(null);
@@ -227,7 +326,7 @@ export default function App() {
         method: "POST",
         body: {
           ...f,
-          days_left: Number(f.days_left),
+          days_left: Number(f.days_left || computedDaysLeft),
           max_stops: f.max_stops === "" ? null : Number(f.max_stops),
         },
       });
@@ -309,6 +408,14 @@ export default function App() {
         },
       });
       setBookingStatus("Booking Confirmed! PNR: " + created.pnr);
+      const pdfUrl = (import.meta.env.VITE_API_BASE && /^https?:\/\//.test(import.meta.env.VITE_API_BASE) ? import.meta.env.VITE_API_BASE.replace(/\/$/, "") : "https://smartfare-vn3w.onrender.com") + "/api/bookings/" + encodeURIComponent(created.pnr) + "/procedures-pdf";
+      setSmsAlert({
+        pnr: created.pnr,
+        travelDate: departureDate,
+        reachBy: "Reach airport 2.5 hrs before departure (" + (selectedFlight.departure_time || "scheduled slot") + ")",
+        smsText: "SmartFare SMS: Booking " + created.pnr + " confirmed for " + departureDate + " (" + selectedFlight.source_city + " to " + selectedFlight.destination_city + "). Reach airport 2.5 hrs early. Airport Procedures PDF: " + pdfUrl,
+        pdfUrl,
+      });
       setSelectedFlight(null);
       await fetchBookings(token);
       setActiveTab("bookings");
@@ -403,6 +510,26 @@ export default function App() {
       </section>
 
       <main className="max-w-6xl w-full mx-auto px-4 -mt-16 flex-1 space-y-8 pb-12">
+        {smsAlert && (
+          <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-slate-900 text-xs sm:text-sm space-y-2 shadow-xs">
+            <div className="flex items-center justify-between gap-2 font-extrabold text-sky-900">
+              <span>SMS Dispatch & Airport Procedures PDF Ready (PNR: {smsAlert.pnr})</span>
+              <button type="button" onClick={() => setSmsAlert(null)} className="text-xs underline cursor-pointer">Close</button>
+            </div>
+            <p className="text-slate-700 font-mono text-xs bg-white p-2.5 rounded-xl border border-sky-100">{smsAlert.smsText}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">Travel Date: <strong>{smsAlert.travelDate}</strong> • {smsAlert.reachBy}</span>
+              <a
+                href={smsAlert.pdfUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold"
+              >
+                Download Airport Procedures PDF
+              </a>
+            </div>
+          </div>
+        )}
         {bookingStatus && (
           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold flex justify-between items-center shadow-xs">
             <span>{bookingStatus}</span>
@@ -422,6 +549,64 @@ export default function App() {
               }}
               className="bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-5"
             >
+              {/* One Way / Round Trip + Departure & Return Dates */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setTripType("one_way")}
+                    className={"px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer " + (tripType === "one_way" ? "bg-sky-600 text-white shadow-2xs" : "text-slate-700")}
+                  >
+                    One Way
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTripType("round_trip");
+                      if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
+                    }}
+                    className={"px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer " + (tripType === "round_trip" ? "bg-sky-600 text-white shadow-2xs" : "text-slate-700")}
+                  >
+                    Round Trip
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                    <span>Departure</span>
+                    <input
+                      type="date"
+                      min={TODAY_ISO}
+                      value={departureDate}
+                      onChange={(e) => {
+                        const dVal = e.target.value || TODAY_ISO;
+                        setDepartureDate(dVal);
+                        const dl = calcDaysLeft(dVal);
+                        setSearchForm((prev) => ({ ...prev, days_left: dl }));
+                        if (returnDate < dVal) setReturnDate(dVal);
+                      }}
+                      className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold bg-slate-50"
+                    />
+                  </label>
+
+                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                    <span>Return</span>
+                    <input
+                      type="date"
+                      min={departureDate}
+                      disabled={tripType !== "round_trip"}
+                      value={returnDate}
+                      onChange={(e) => setReturnDate(e.target.value)}
+                      className={"rounded-xl border px-2.5 py-1.5 text-xs font-extrabold " + (tripType === "round_trip" ? "border-slate-300 bg-slate-50" : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed")}
+                    />
+                  </label>
+
+                  <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
+                    Departure in {computedDaysLeft} {computedDaysLeft === 1 ? "day" : "days"}
+                  </span>
+                </div>
+              </div>
+
               {/* Fare Mode Pills */}
               <div className="flex flex-wrap items-center gap-2">
                 {FARE_MODES.map((m) => (
@@ -567,8 +752,8 @@ export default function App() {
                   disabled={searching}
                   className="inline-flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-extrabold py-3 px-7 rounded-2xl shadow-md cursor-pointer"
                 >
-                  <Search className="w-4 h-4" />
-                  {searching ? "Predicting..." : "SEARCH FLIGHTS"}
+                  <Plane className={searching ? "w-4 h-4 animate-bounce" : "w-4 h-4"} />
+                  {searching ? "Fetching your flights..." : "SEARCH FLIGHTS"}
                 </button>
               </div>
             </form>
@@ -619,9 +804,7 @@ export default function App() {
                       className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
-                        <div className={"w-11 h-11 rounded-2xl flex items-center justify-center text-white font-extrabold text-xs " + b.bg}>
-                          {b.code}
-                        </div>
+                        <AirlineBrandLogo airline={f.airline} />
                         <div>
                           <div className="font-extrabold text-slate-900">
                             {f.airline.replace("_", " ")}{" "}
@@ -696,10 +879,17 @@ export default function App() {
                     }}
                     className="rounded-2xl border border-slate-200 bg-slate-50 hover:bg-sky-50/60 hover:border-sky-300 p-4 transition cursor-pointer flex items-center justify-between gap-4"
                   >
-                    <div className="space-y-1">
-                      <span className="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
-                      <div className="text-base font-black text-slate-900">{r.from} &rarr; {r.to}</div>
-                      <p className="text-xs text-slate-600">{r.note}</p>
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={DESTINATION_MEDIA[r.to] || DESTINATION_MEDIA.Goa}
+                        alt={r.to}
+                        className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
+                      />
+                      <div className="space-y-1">
+                        <span className="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
+                        <div className="text-base font-black text-slate-900">{r.from} &rarr; {r.to}</div>
+                        <p className="text-xs text-slate-600">{r.note}</p>
+                      </div>
                     </div>
                     <span className="shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">View Flights</span>
                   </div>

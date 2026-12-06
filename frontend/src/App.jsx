@@ -313,6 +313,281 @@ function ShowcaseAdsStrip({ onPick }) {
   );
 }
 
+const ALL_INDIA_AIRPORTS = [
+  { code: "BLR", city: "Bengaluru", name: "Kempegowda International Airport, India" },
+  { code: "DEL", city: "New Delhi", name: "Indira Gandhi International Airport, India" },
+  { code: "HDO", city: "Ghaziabad / Hindon", name: "Hindon Airport NCR, India" },
+  { code: "BOM", city: "Mumbai", name: "Chhatrapati Shivaji Maharaj International, India" },
+  { code: "HYD", city: "Hyderabad", name: "Rajiv Gandhi International Airport, India" },
+  { code: "MAA", city: "Chennai", name: "Chennai International Airport, India" },
+  { code: "CCU", city: "Kolkata", name: "Netaji Subhas Chandra Bose International, India" },
+  { code: "GOI", city: "Goa (Dabolim)", name: "Goa International Airport, India" },
+  { code: "GOX", city: "Goa (Mopa)", name: "Manohar International Airport, India" },
+  { code: "PNQ", city: "Pune", name: "Pune International Airport, India" },
+  { code: "AMD", city: "Ahmedabad", name: "Sardar Vallabhbhai Patel International, India" },
+  { code: "JAI", city: "Jaipur", name: "Jaipur International Airport, India" },
+  { code: "COK", city: "Kochi", name: "Cochin International Airport, India" },
+  { code: "GAU", city: "Guwahati", name: "Lokpriya Gopinath Bordoloi International, India" },
+  { code: "LKO", city: "Lucknow", name: "Chaudhary Charan Singh International, India" },
+  { code: "BBI", city: "Bhubaneswar", name: "Biju Patnaik International Airport, India" },
+  { code: "IXC", city: "Chandigarh", name: "Shaheed Bhagat Singh International, India" },
+  { code: "VNS", city: "Varanasi", name: "Lal Bahadur Shastri International, India" },
+  { code: "UDR", city: "Udaipur", name: "Maharana Pratap Airport, India" },
+  { code: "ATQ", city: "Amritsar", name: "Sri Guru Ram Dass Jee International, India" },
+  { code: "SXR", city: "Srinagar", name: "Sheikh ul-Alam International Airport, India" },
+  { code: "IXB", city: "Bagdogra", name: "Bagdogra Airport, India" },
+  { code: "IXM", city: "Madurai", name: "Madurai Airport, India" },
+  { code: "IDR", city: "Indore", name: "Devi Ahilya Bai Holkar Airport, India" },
+  { code: "NAG", city: "Nagpur", name: "Dr. Babasaheb Ambedkar International, India" },
+  { code: "CJB", city: "Coimbatore", name: "Coimbatore International Airport, India" },
+  { code: "PAT", city: "Patna", name: "Jay Prakash Narayan Airport, India" },
+  { code: "IXR", city: "Ranchi", name: "Birsa Munda Airport, India" },
+  { code: "RPR", city: "Raipur", name: "Swami Vivekananda Airport, India" },
+  { code: "VTZ", city: "Visakhapatnam", name: "Visakhapatnam Airport, India" },
+  { code: "IXE", city: "Mangaluru", name: "Mangaluru International Airport, India" },
+  { code: "STV", city: "Surat", name: "Surat International Airport, India" },
+  { code: "IXL", city: "Leh", name: "Kushok Bakula Rimpochee Airport, India" },
+];
+
+function computeRoundTripFare(baseFare, paxCount = 1, fareType = "Regular") {
+  const cleanBase = Math.max(2400, Number(baseFare || 5935));
+  const multiplierByType = {
+    Regular: 1.0,
+    Student: 0.92,
+    "Armed Forces": 0.9,
+    "Senior Citizen": 0.94,
+    "Doctor and Nurses": 0.93,
+  };
+  const disc = multiplierByType[fareType] || 1.0;
+  const outboundFare = Math.round(cleanBase * disc);
+  const returnFare = Math.round(cleanBase * 0.96 * disc);
+  const perAdultRoundTrip = outboundFare + returnFare;
+  const totalRoundTrip = perAdultRoundTrip * Math.max(1, Number(paxCount || 1));
+  const strikePerAdult = Math.round(perAdultRoundTrip * 1.16);
+  return { outboundFare, returnFare, perAdultRoundTrip, totalRoundTrip, strikePerAdult };
+}
+
+function RoundTripComparisonBoard({
+  fromCode = "DEL",
+  toCode = "BOM",
+  departDate = "2026-12-08",
+  returnDate = "2026-12-09",
+  paxCount = 1,
+  fareType = "Regular",
+  flights = [],
+  onSelectCombo,
+}) {
+  const sourceFlights =
+    Array.isArray(flights) && flights.length > 0
+      ? flights
+      : [
+          { flight_number: "IX-1235", airline: "Air India Express", departure_time: "10:10", arrival_time: "12:40", duration: "02h 30m", stops_label: "Non stop", predicted_fare: 10262 },
+          { flight_number: "6E-864", airline: "IndiGo", departure_time: "15:30", arrival_time: "18:00", duration: "02h 30m", stops_label: "Non stop", predicted_fare: 6486 },
+          { flight_number: "6E-327", airline: "IndiGo", departure_time: "19:15", arrival_time: "21:40", duration: "02h 25m", stops_label: "Non stop", predicted_fare: 7120 },
+        ];
+
+  const returnFlights = sourceFlights.slice(0, 3).map((f, idx) => ({
+    ...f,
+    flight_number: idx === 0 ? "6E-519" : idx === 1 ? "AI-806" : "6E-204",
+    airline: idx === 0 ? "IndiGo" : idx === 1 ? "Air India" : "IndiGo",
+    departure_time: idx === 0 ? "10:15" : idx === 1 ? "15:40" : "20:05",
+    arrival_time: idx === 0 ? "12:05" : idx === 1 ? "20:55" : "22:25",
+    duration: idx === 0 ? "01h 50m" : idx === 1 ? "05h 15m" : "02h 20m",
+    stops_label: idx === 1 ? "1 stop via HYD" : "Non stop",
+    predicted_fare: Math.max(4890, Math.round((Number(f.predicted_fare || f.fare || 6200)) * 0.92)),
+  }));
+
+  const [selectedOutIdx, setSelectedOutIdx] = React.useState(0);
+  const [selectedRetIdx, setSelectedRetIdx] = React.useState(0);
+
+  const outFlight = sourceFlights[selectedOutIdx] || sourceFlights[0];
+  const retFlight = returnFlights[selectedRetIdx] || returnFlights[0];
+
+  const outPrice = Math.round((Number(outFlight?.predicted_fare || outFlight?.fare || 6500)) * (fareType === "Regular" ? 1 : 0.94));
+  const retPrice = Math.round((Number(retFlight?.predicted_fare || retFlight?.fare || 5935)) * (fareType === "Regular" ? 1 : 0.94));
+  const perAdultCombo = outPrice + retPrice;
+  const totalCombo = perAdultCombo * Math.max(1, Number(paxCount || 1));
+
+  const dateStrip = [-1, 0, 1, 2, 3].map((offset) => {
+    const base = new Date(`${departDate || "2026-12-08"}T00:00:00`);
+    const d1 = new Date(base.getTime() + offset * 86400000);
+    const d2 = new Date(d1.getTime() + 86400000);
+    const fmt = (dt) =>
+      isNaN(dt.getTime())
+        ? "Dec 08"
+        : dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+    const fareEst = Math.round(perAdultCombo * (1 + offset * 0.04));
+    return {
+      label: `${fmt(d1)} - ${fmt(d2)}`,
+      fare: fareEst,
+      active: offset === 0,
+    };
+  });
+
+  const renderLegRow = (leg, idx, isSelected, onPick, legFrom, legTo, isReturnLeg) => {
+    const code = String(leg?.flight_number || leg?.code || "6E-864");
+    const dep = leg?.departure_time || leg?.dep_time || "10:10";
+    const arr = leg?.arrival_time || leg?.arr_time || "12:40";
+    const dur = leg?.duration || "02h 30m";
+    const stops = leg?.stops_label || (leg?.stops ? `${leg.stops} stop` : "Non stop");
+    const rawFare = Number(leg?.predicted_fare || leg?.fare || 6200);
+    const finalFare = Math.round(rawFare * (fareType === "Regular" ? 1 : 0.94));
+    const strikeFare = Math.round(finalFare * 1.15);
+
+    return (
+      <div
+        key={`${legFrom}-${legTo}-${code}-${idx}`}
+        onClick={() => onPick(idx)}
+        className={`p-3.5 rounded-xl border transition cursor-pointer ${
+          isSelected
+            ? "border-sky-600 bg-sky-50/50 ring-1 ring-sky-600"
+            : "border-slate-200 bg-white hover:border-slate-300"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AirlineBrandSymbol code={code} />
+            <div className="truncate">
+              <div className="text-sm font-extrabold text-slate-900 truncate">
+                {leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "IndiGo"}
+              </div>
+              <div className="text-[11px] font-semibold text-slate-500">{code}</div>
+            </div>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+              isSelected ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {isSelected ? "Selected" : "Select"}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-base font-black text-slate-900">{dep}</div>
+            <div className="text-[11px] font-semibold text-slate-500">{legFrom}</div>
+          </div>
+
+          <div className="flex-1 text-center px-2">
+            <div className="text-[11px] font-bold text-slate-600">{dur}</div>
+            <div className="h-[1px] bg-slate-300 my-1" />
+            <div className="text-[10px] font-semibold text-amber-700">{stops}</div>
+          </div>
+
+          <div className="text-right">
+            <div className="text-base font-black text-slate-900">
+              {arr}
+              {isReturnLeg && idx === 0 && (
+                <span className="ml-1 text-[10px] font-black text-amber-600">HDO</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-slate-500">{legTo}</div>
+          </div>
+
+          <div className="text-right pl-2 border-l border-slate-100">
+            <div className="text-[11px] line-through text-slate-400">
+              ₹{strikeFare.toLocaleString("en-IN")}
+            </div>
+            <div className="text-sm font-black text-slate-900">
+              ₹{finalFare.toLocaleString("en-IN")}
+            </div>
+            <div className="text-[10px] text-slate-500">/adult</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="my-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h3 className="text-lg font-black text-slate-900">
+            Flights from {fromCode} to {toCode}, and back
+          </h3>
+          <p className="text-xs text-slate-500">
+            Depart {departDate} · Return {returnDate} · {paxCount} Traveller(s) · Fare Type: {fareType}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-sky-700">
+              Round-Trip Combo Total
+            </div>
+            <div className="text-base font-black text-slate-900">
+              ₹{totalCombo.toLocaleString("en-IN")}{" "}
+              <span className="text-xs font-semibold text-slate-600">
+                (₹{perAdultCombo.toLocaleString("en-IN")}/adult)
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onSelectCombo &&
+              onSelectCombo({
+                outbound: outFlight,
+                returnFlight: retFlight,
+                roundTripFare: totalCombo,
+                perAdultRoundTrip: perAdultCombo,
+              })
+            }
+            className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black cursor-pointer"
+          >
+            Book Combo
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {dateStrip.map((slot) => (
+          <div
+            key={slot.label}
+            className={`rounded-xl border px-3 py-2 text-center ${
+              slot.active
+                ? "border-sky-600 bg-sky-50 text-sky-900"
+                : "border-slate-200 bg-slate-50/70 text-slate-700"
+            }`}
+          >
+            <div className="text-xs font-bold">{slot.label}</div>
+            <div className="text-xs font-black mt-0.5 text-emerald-700">
+              ₹{slot.fare.toLocaleString("en-IN")}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
+            <span>
+              {fromCode} -&gt; {toCode} (Outbound)
+            </span>
+            <span className="text-slate-500">Sorted By: Price - Cheapest</span>
+          </div>
+          {sourceFlights.slice(0, 3).map((leg, i) =>
+            renderLegRow(leg, i, i === selectedOutIdx, setSelectedOutIdx, fromCode, toCode, false)
+          )}
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
+            <span>
+              {toCode} -&gt; {fromCode} (Return)
+            </span>
+            <span className="text-slate-500">Sorted By: Price - Cheapest</span>
+          </div>
+          {returnFlights.map((leg, i) =>
+            renderLegRow(leg, i, i === selectedRetIdx, setSelectedRetIdx, toCode, fromCode, true)
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FlightOtaCard({ flight, fromCode = "DEL", toCode = "BOM", onSelect }) {
   const [openDetails, setOpenDetails] = React.useState(false);
   const rawCode = String(flight?.flight_number || flight?.code || "6E-864");
@@ -1335,6 +1610,15 @@ function SmartFareInnerApp() {
           </div>
         )}
             <ShowcaseAdsStrip onPick={() => { const el = document.getElementById("popular-routes"); if (el) el.scrollIntoView({ behavior: "smooth" }); }} />
+          <RoundTripComparisonBoard
+        fromCode={typeof origin === "string" && origin ? origin : "DEL"}
+        toCode={typeof destination === "string" && destination ? destination : "BOM"}
+        departDate={typeof departureDate === "string" && departureDate ? departureDate : "2026-12-08"}
+        returnDate={typeof returnDate === "string" && returnDate ? returnDate : "2026-12-09"}
+        paxCount={typeof passengers === "number" ? passengers : 1}
+        fareType={typeof fareType === "string" ? fareType : "Regular"}
+        flights={Array.isArray(flights) ? flights : []}
+      />
     </main>
 
       {selectedFlight && (

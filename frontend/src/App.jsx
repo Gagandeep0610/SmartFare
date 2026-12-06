@@ -206,7 +206,7 @@ function AirlineBrandLogo({ airline }) {
   );
 }
 function TakeoffCountdown({ daysLeft, tickMs }) {
-  const totalSec = Math.max(60, (Number(daysLeft) || 1) * 86400 - Math.floor((tickMs / 1000) % 86400));
+  const totalSec = Math.max(60, (Number(daysLeft) || 1) * 86400 - Math.floor(((Number(tickMs) || Date.now()) / 1000) % 86400));
   const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
   const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
   const secs = String(totalSec % 60).padStart(2, "0");
@@ -223,7 +223,7 @@ const DESTINATION_MEDIA = {
   Bengaluru: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=800&q=75",
 };
 
-export default function App() {
+function SmartFareInnerApp() {
   const [meta, setMeta] = useState(FALLBACK_META);
   const [activeTab, setActiveTab] = useState("search");
   const [fareMode, setFareMode] = useState("regular");
@@ -796,7 +796,7 @@ export default function App() {
                   </span>
                 </div>
                 {flights.map((f) => {
-                  const b = AIRLINE_BADGE[f.airline] || { code: f.airline.slice(0, 2).toUpperCase(), bg: "bg-slate-800" };
+                  const safeAirline = String(f?.airline || "Flight"); const b = (typeof AIRLINE_BADGE !== "undefined" && AIRLINE_BADGE[safeAirline]) || { code: safeAirline.slice(0, 2).toUpperCase(), bg: "bg-slate-800" };
                   return (
                     <div
                       key={f.flight_id}
@@ -1206,5 +1206,47 @@ export default function App() {
         </div>
       </footer>
     </div>
+  );
+}
+
+
+class SmartFareErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, msg: "" };
+  }
+  static getDerivedStateFromError(err) {
+    return { hasError: true, msg: err && err.message ? err.message : "Render error" };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 shadow-lg space-y-3">
+            <h2 className="text-lg font-black text-slate-900">Display Recovery Mode</h2>
+            <p className="text-xs text-slate-600">{this.state.msg}</p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, msg: "" });
+                window.location.reload();
+              }}
+              className="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold cursor-pointer"
+            >
+              Reload SmartFare
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function App() {
+  return (
+    <SmartFareErrorBoundary>
+      <SmartFareInnerApp />
+    </SmartFareErrorBoundary>
   );
 }

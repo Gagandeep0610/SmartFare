@@ -283,7 +283,7 @@ export default function FareAlertPanel({
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-black text-slate-900">Your alerts ({alerts.length})</h3>
                 {triggeredAlerts.length > 0 && (
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">
                     {triggeredAlerts.length} target{triggeredAlerts.length === 1 ? "" : "s"} reached
                   </span>
                 )}

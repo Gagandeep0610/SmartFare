@@ -181,10 +181,10 @@ export default function FareHistoryModal({
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                   <YAxis
                     width={76}
-                    tick={{ fontSize: 11 }}
+                    tick={{ fontSize: 12 }}
                     tickFormatter={formatINR}
                     domain={fareAxis.domain}
                     ticks={fareAxis.ticks}
@@ -205,7 +205,7 @@ export default function FareHistoryModal({
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-2 text-right text-[11px] text-slate-500">Dashed line: trend average · x-axis: departure-date window</p>
+            <p className="mt-2 text-right text-xs text-slate-500">Dashed line: trend average · x-axis: departure-date window</p>
           </>
         )}
 

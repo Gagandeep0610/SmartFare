@@ -17,7 +17,6 @@ import {
   ArrowLeftRight,
   Sparkles,
   Clock,
-  MapPin,
   Ticket,
   X,
   TrendingUp,
@@ -193,6 +192,16 @@ function addDaysIso(n) {
   dt.setDate(dt.getDate() + Math.max(1, Number(n) || 1));
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
+function formatTileDate(value) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.getDate()} ${date.toLocaleDateString("en-GB", { month: "short" })}'${String(date.getFullYear()).slice(-2)}`;
+}
+function formatDateWeekday(value) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", { weekday: "long" });
+}
 function AirlineLogo({ airline, flightCode, logoUrl, size = "default" }) {
   const flightPrefix = String(flightCode || "").match(/^([A-Z0-9]{2})-/i)?.[1]?.toUpperCase();
   const normalizedAirline = String(airline || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -216,7 +225,7 @@ function AirlineLogo({ airline, flightCode, logoUrl, size = "default" }) {
   const prefix =
     airlinePrefix || flightPrefix || normalizedAirline.slice(0, 2).toUpperCase() || "SF";
   const meta = AIRLINE_META[prefix];
-  const dimensions = size === "large" ? "h-11 w-11" : "h-10 w-10";
+  const dimensions = size === "large" ? "h-11 w-11" : size === "small" ? "h-9 w-9" : "h-10 w-10";
   const name = String(airline || meta?.name || "Flight").replace(/_/g, " ");
 
   return (
@@ -317,7 +326,7 @@ function ShowcaseAdsStrip({ onPick }) {
           />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3 w-full">
             <div>
-              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black tracking-wider uppercase mb-1">
+              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-xs font-black tracking-wider uppercase mb-1">
                 {ad.badge}
               </span>
               <div className="text-base font-extrabold leading-snug">{ad.title}</div>
@@ -564,7 +573,7 @@ function SmartFiltersSidebar({
             </span>
             <span>
               <span className="block text-sm font-black text-slate-900 leading-none">Smart Filters</span>
-              <span className="block text-[11px] font-semibold text-sky-700 mt-0.5">Powered by SmartFare AI</span>
+              <span className="block text-xs font-semibold text-sky-700 mt-0.5">Powered by SmartFare AI</span>
             </span>
           </span>
           <span className="text-xs text-slate-500">{openSections.smart ? "⌃" : "⌄"}</span>
@@ -597,7 +606,7 @@ function SmartFiltersSidebar({
                 key={chip}
                 type="button"
                 onClick={() => applyAiHint(chip)}
-                className="px-2.5 py-1 rounded-lg bg-sky-100/80 hover:bg-sky-200/80 text-sky-900 text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg bg-sky-100/80 hover:bg-sky-200/80 text-sky-900 text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {chip}
               </button>
@@ -642,7 +651,7 @@ function SmartFiltersSidebar({
                   />
                   <span>{row.label}</span>
                 </span>
-                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-[11px]">
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-xs">
                   {row.count}
                 </span>
               </label>
@@ -771,7 +780,7 @@ function SmartFiltersSidebar({
 
         {openSections.onward && (
           <div className="space-y-3 text-xs">
-            <div className="text-[11px] font-extrabold text-slate-600">Airports</div>
+            <div className="text-xs font-extrabold text-slate-600">Airports</div>
             <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 font-bold">
               {["Arrival", "Departure"].map((m) => (
                 <button
@@ -871,7 +880,7 @@ function SmartFiltersSidebar({
             onChange={(e) => setMaxDurationHrs(Number(e.target.value))}
             className="w-full accent-sky-600 cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] text-slate-500">
+          <div className="flex justify-between text-xs text-slate-500">
             <span>2h</span>
             <span>23h 30m</span>
           </div>
@@ -892,8 +901,8 @@ function SmartFiltersSidebar({
             onChange={(e) => setMaxLayoverHrs(Number(e.target.value))}
             className="w-full accent-sky-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           />
-          {!hasLayoverData && <p className="text-[11px] text-slate-500">Layover details are not provided for these results.</p>}
-          <div className="flex justify-between text-[11px] text-slate-500">
+          {!hasLayoverData && <p className="text-xs text-slate-500">Layover details are not provided for these results.</p>}
+          <div className="flex justify-between text-xs text-slate-500">
             <span>1h 30m</span>
             <span>20h</span>
           </div>
@@ -904,7 +913,7 @@ function SmartFiltersSidebar({
           <span className="font-black text-slate-900">
             Layover Airports{" "}
             {selectedLayovers.length > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px]">
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs">
                 {selectedLayovers.length}
               </span>
             )}
@@ -931,7 +940,7 @@ function SmartFiltersSidebar({
               {filteredLayovers.map((city) => (
                 <label
                   key={city}
-                  className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -949,7 +958,7 @@ function SmartFiltersSidebar({
             <button
               type="button"
               onClick={() => setShowLayoverModal(false)}
-              className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black text-[11px] tracking-wider uppercase cursor-pointer"
+              className="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black text-xs tracking-wider uppercase cursor-pointer"
             >
               APPLY FILTERS
             </button>
@@ -960,7 +969,7 @@ function SmartFiltersSidebar({
         <div className="pt-2 border-t border-slate-100 space-y-2.5">
           <div className="font-black text-slate-900">Time and Price</div>
           <div>
-            <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+            <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
               <span>Departure From {fromCity}</span>
               <span>00:00 - {String(depWindow).padStart(2, "0")}:00</span>
             </div>
@@ -974,7 +983,7 @@ function SmartFiltersSidebar({
               onChange={(e) => setDepWindow(Number(e.target.value))}
               className="w-full accent-sky-600 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>00:00</span>
               <span>06:00</span>
               <span>12:00</span>
@@ -984,7 +993,7 @@ function SmartFiltersSidebar({
           </div>
 
           <div>
-            <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+            <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
               <span>Arrival at {toCity}</span>
               <span>00:00 - {String(arrWindow).padStart(2, "0")}:00</span>
             </div>
@@ -1020,7 +1029,7 @@ function SmartFiltersSidebar({
 
         {openSections.returnJourney && (
           <div className="space-y-2.5">
-            <div className="text-[11px] font-extrabold text-slate-600">Airports</div>
+            <div className="text-xs font-extrabold text-slate-600">Airports</div>
             <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 font-bold">
               {["Arrival", "Departure"].map((m) => (
                 <button
@@ -1172,9 +1181,8 @@ function RoundTripComparisonBoard({
   };
   const formatDate = (date) =>
     new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
-      year: "numeric",
     });
   const dateStrip = [-1, 0, 1, 2, 3]
     .map((offset) => {
@@ -1200,7 +1208,7 @@ function RoundTripComparisonBoard({
       return {
         departureDate: dep,
         returnDate: ret,
-        label: `${formatDate(dep)} → ${formatDate(ret)}`,
+        label: `${formatDate(dep)} – ${formatDate(ret)}`,
         fare: pairPricing.currentCheapestFare,
         active: dep === departDate && ret === returnDate,
       };
@@ -1218,8 +1226,17 @@ function RoundTripComparisonBoard({
     const code = String(leg?.flight_number || leg?.code || leg?.flight_id || "6E-864");
     const dep = leg?.departure_time || leg?.dep_time || "10:10";
     const arr = leg?.arrival_time || leg?.arr_time || "12:40";
-    const dur = leg?.duration || "02h 30m";
-    const stops = leg?.stops_label || (leg?.stops ? `${leg.stops} stop` : "Non stop");
+    const durationHours = Number(leg?.duration_hrs);
+    const dur = leg?.duration || (Number.isFinite(durationHours) ? `${durationHours.toFixed(1)}h` : "Duration unavailable");
+    const stopsValue = Number(leg?.stops_num ?? leg?.stops);
+    const stops = Number.isFinite(stopsValue)
+      ? stopsValue === 0
+        ? "Non stop"
+        : `${stopsValue} stop${stopsValue === 1 ? "" : "s"}${leg?.via ? ` via ${leg.via}` : ""}`
+      : leg?.stops_label || leg?.stops || "Non stop";
+    const isNonstop = /non[\s-]*stop/i.test(String(stops));
+    const airline = String(leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "IndiGo")
+      .replace(/_/g, " ");
     const finalFare = getTripPricing({
       origin: isReturnLeg ? toCode : fromCode,
       destination: isReturnLeg ? fromCode : toCode,
@@ -1236,120 +1253,100 @@ function RoundTripComparisonBoard({
       <div
         key={`${legFrom}-${legTo}-${code}-${idx}`}
         onClick={() => onPick(idx)}
-        className={`p-3.5 rounded-xl border transition cursor-pointer ${
-          isSelected
-            ? "border-sky-600 bg-sky-50/50 ring-1 ring-sky-600"
-            : "border-slate-200 bg-white hover:border-slate-300"
-        }`}
+        className={`sf-leg-card ${isSelected ? "is-selected" : ""}`}
+        role="group"
+        aria-label={`${airline} ${code}, ${dep} ${legFrom} to ${arr} ${legTo}`}
       >
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AirlineLogo airline={leg?.airline} flightCode={code} />
-            <div className="truncate">
-              <div className="text-sm font-extrabold text-slate-900 truncate">
-                {leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "IndiGo"}
-              </div>
-              <div className="text-[11px] font-semibold text-slate-500">{code}</div>
+        <div className="sf-leg-top">
+          <div className="sf-leg-airline">
+            <AirlineLogo
+              airline={airline}
+              flightCode={code}
+              logoUrl={leg?.airline_logo || leg?.logo_url}
+              size="small"
+            />
+            <div className="min-w-0">
+              <div className="sf-leg-name">{airline}</div>
+              <div className="sf-leg-number">{code}</div>
             </div>
           </div>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-              isSelected ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            {isSelected ? "Selected" : "Select"}
-          </span>
+          <div className="sf-leg-price">
+            {formatINR(finalFare)}
+            <small>/adult</small>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-base font-black text-slate-900">{dep}</div>
-            <div className="text-[11px] font-semibold text-slate-500">{legFrom}</div>
+        <div className="sf-leg-bottom">
+          <div className="sf-leg-endpoint">
+            <div className="sf-leg-time">{dep}</div>
+            <div className="sf-leg-iata">{legFrom}</div>
           </div>
-
-          <div className="flex-1 text-center px-2">
-            <div className="text-[11px] font-bold text-slate-600">{dur}</div>
-            <div className="h-[1px] bg-slate-300 my-1" />
-            <div className="text-[10px] font-semibold text-amber-700">{stops}</div>
+          <div className="sf-leg-duration">
+            <span>{dur}</span>
+            <span className="sf-leg-route-line" aria-hidden="true" />
+            <span className={`sf-leg-stops ${isNonstop ? "is-nonstop" : ""}`}>
+              {stops}
+            </span>
           </div>
-
-          <div className="text-right">
-            <div className="text-base font-black text-slate-900">
-              {arr}
-              {isReturnLeg && idx === 0 && (
-                <span className="ml-1 text-[10px] font-black text-amber-600">HDO</span>
-              )}
+          <div className="sf-leg-endpoint text-right">
+            <div className="sf-leg-time">{arr}</div>
+            <div className="sf-leg-iata">
+              {legTo}{isReturnLeg && idx === 0 ? " · HDO" : ""}
             </div>
-            <div className="text-[11px] font-semibold text-slate-500">{legTo}</div>
           </div>
-
-          <div className="text-right pl-2 border-l border-slate-100">
-            <div className="text-sm font-black text-slate-900">
-              {formatINR(finalFare)}
-            </div>
-            <div className="text-[10px] text-slate-500">/adult</div>
-          </div>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick(idx);
+            }}
+            aria-pressed={isSelected}
+            className={`sf-leg-select ${isSelected ? "is-selected" : ""}`}
+          >
+            {isSelected && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+            {isSelected ? "Selected" : "Select"}
+          </button>
         </div>
       </div>
     );
   };
 
   return (
-    <div className="my-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <h3 className="text-lg font-black text-slate-900">
-            Flights from {cityNameFor(fromCode)} to {cityNameFor(toCode)}, and back
-          </h3>
-          <p className="text-xs text-slate-500">
-            Depart {departDate} · Return {returnDate} · {paxCount} Traveller(s) · Fare Type: {fareType}
-          </p>
+    <div className="sf-round-trip-board">
+      <div className="sf-combo-header">
+        <div className="sf-combo-summary">
+          <span className="sf-combo-label">Round-trip combo</span>
+          <span className="sf-combo-total">{formatINR(pricing.grandTotal)}</span>
+          <span className="sf-combo-per-adult">{formatINR(pricing.roundTripPerAdult)} /adult</span>
         </div>
-
-        <div className="flex items-center gap-3 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2">
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-sky-700">
-              Round-Trip Combo Total
-            </div>
-            <div className="text-base font-black text-slate-900">
-              {formatINR(pricing.grandTotal)}{" "}
-              <span className="text-xs font-semibold text-slate-600">
-                ({formatINR(pricing.roundTripPerAdult)}/adult)
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onSelectCombo &&
-              onSelectCombo({
-                outbound: outFlight,
-                returnFlight: retFlight,
-                roundTripFare: pricing.grandTotal,
-                perAdultRoundTrip: pricing.roundTripPerAdult,
-              })
-            }
-            className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black cursor-pointer"
-          >
-            Book Combo
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onSelectCombo &&
+            onSelectCombo({
+              outbound: outFlight,
+              returnFlight: retFlight,
+              roundTripFare: pricing.grandTotal,
+              perAdultRoundTrip: pricing.roundTripPerAdult,
+            })
+          }
+          className="sf-book-combo"
+        >
+          Book Combo
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div className="sf-date-strip">
         {dateStrip.map((slot) => (
           <button
             type="button"
             key={slot.label}
             onClick={() => onSelectDatePair?.(slot.departureDate, slot.returnDate)}
-            className={`rounded-xl border px-3 py-2 text-center ${
-              slot.active
-                ? "border-sky-600 bg-sky-50 text-sky-900"
-                : "border-slate-200 bg-slate-50/70 text-slate-700"
-            }`}
+            aria-pressed={slot.active}
+            className={`sf-date-pair ${slot.active ? "is-active" : ""}`}
           >
-            <div className="text-xs font-bold">{slot.label}</div>
-            <div className="text-xs font-black mt-0.5 text-emerald-700">
+            <div className="sf-date-pair-date">{slot.label}</div>
+            <div className="sf-date-pair-fare">
               from {formatINR(slot.fare)} /adult
             </div>
           </button>
@@ -1357,12 +1354,10 @@ function RoundTripComparisonBoard({
       </div>
 
       <div className="sf-leg-grid">
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
-            <span>
-              {cityNameFor(fromCode)} → {cityNameFor(toCode)} (Outbound)
-            </span>
-            <span className="text-slate-500">Sorted By: Price - Cheapest</span>
+        <div className="sf-leg-list">
+          <div className="sf-leg-heading">
+            <span>{fromCode} → {toCode} · Outbound</span>
+            <span className="sf-leg-sort">Sort: Price</span>
           </div>
           {visibleOutboundIndices.map((i) => {
             const leg = selectableOutboundFlights[i];
@@ -1372,12 +1367,10 @@ function RoundTripComparisonBoard({
           })}
         </div>
 
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
-            <span>
-              {cityNameFor(toCode)} → {cityNameFor(fromCode)} (Return)
-            </span>
-            <span className="text-slate-500">Sorted By: Price - Cheapest</span>
+        <div className="sf-leg-list">
+          <div className="sf-leg-heading">
+            <span>{toCode} → {fromCode} · Return</span>
+            <span className="sf-leg-sort">Sort: Price</span>
           </div>
           {returnFlights.map((leg, i) =>
             renderLegRow(leg, i, i === selectedRetIdx, onSelectReturn, toCode, fromCode, true)
@@ -1429,6 +1422,14 @@ function SmartFareInnerApp() {
   const [isSearchEditing, setIsSearchEditing] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterActionsRef = useRef(null);
+  const [travellerPopoverOpen, setTravellerPopoverOpen] = useState(false);
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
+  const travellerPopoverRef = useRef(null);
+  const departureInputRef = useRef(null);
+  const returnInputRef = useRef(null);
+  const supportsNativeDatePicker =
+    typeof HTMLInputElement !== "undefined" &&
+    typeof HTMLInputElement.prototype.showPicker === "function";
   const [sidebarFilters, setSidebarFilters] = useState(DEFAULT_SIDEBAR_FILTERS);
   const [sortBy, setSortBy] = useState("price");
   const searchRequestId = useRef(0);
@@ -1505,6 +1506,24 @@ function SmartFareInnerApp() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedFlight]);
+
+  useEffect(() => {
+    if (!travellerPopoverOpen) return undefined;
+    const handleOutsidePointerDown = (event) => {
+      if (travellerPopoverRef.current && !travellerPopoverRef.current.contains(event.target)) {
+        setTravellerPopoverOpen(false);
+      }
+    };
+    const handlePopoverKeyDown = (event) => {
+      if (event.key === "Escape") setTravellerPopoverOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    document.addEventListener("keydown", handlePopoverKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+      document.removeEventListener("keydown", handlePopoverKeyDown);
+    };
+  }, [travellerPopoverOpen]);
 
   useEffect(() => {
     const t = setInterval(() => setNowTick(Date.now()), 1000);
@@ -2152,11 +2171,11 @@ function SmartFareInnerApp() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xl font-black tracking-tight text-slate-900">SmartFare</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
                   INR • ML Fare
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
+              <p className="text-xs text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
             </div>
           </button>
 
@@ -2216,7 +2235,7 @@ function SmartFareInnerApp() {
               <p>
                 <strong>{activeOrigin} → {activeDestination}</strong>
                 <span> · </span>
-                {departureDate}{tripType === "round_trip" ? ` - ${returnDate}` : ""}
+                {formatTileDate(departureDate)}{tripType === "round_trip" ? ` - ${formatTileDate(returnDate)}` : ""}
                 <span> · </span>
                 {passengers} Traveller{passengers === 1 ? "" : "s"}
                 <span> · </span>
@@ -2316,269 +2335,303 @@ function SmartFareInnerApp() {
                 e.preventDefault();
                 runSearch();
               }}
-              className="sf-search-form bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-5"
+              className="sf-search-form bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
-              <div className="sf-form-heading">
-                <div>
-                  <span className="sf-eyebrow">Plan your journey</span>
-                  <h2>Search flights</h2>
+              <div className="sf-form-heading sf-search-topline">
+                <div className="sf-trip-toggle" role="group" aria-label="Trip type">
+                  <button
+                    type="button"
+                    aria-pressed={tripType === "one_way"}
+                    onClick={() => setTripType("one_way")}
+                    className={tripType === "one_way" ? "is-active" : ""}
+                  >
+                    One Way
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tripType === "round_trip"}
+                    onClick={() => {
+                      setTripType("round_trip");
+                      if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
+                    }}
+                    className={tripType === "round_trip" ? "is-active" : ""}
+                  >
+                    Round Trip
+                  </button>
                 </div>
                 <span className="sf-fare-engine-status">
                   <span className="sf-status-dot" />
                   Live fare estimate
                 </span>
               </div>
-              {/* One Way / Round Trip + Departure & Return Dates */}
-              <div className="sf-search-date-row flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                <div className="sf-trip-toggle inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => setTripType("one_way")}
-                    className={"px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer " + (tripType === "one_way" ? "bg-sky-600 text-white shadow-2xs" : "text-slate-700")}
-                  >
-                    One Way
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTripType("round_trip");
-                      if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
+              <div className="sf-search-tiles">
+                <div className="sf-search-tile sf-airport-tile sf-from-tile">
+                  <span className="sf-tile-label">FROM</span>
+                  <AirportCombobox
+                    label="FROM"
+                    value={origin}
+                    blockedIata={destination}
+                    onChange={(code) => {
+                      setOrigin(code);
+                      setSearchForm((previous) => ({ ...previous, source_city: cityNameFor(code) }));
                     }}
-                    className={"px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer " + (tripType === "round_trip" ? "bg-sky-600 text-white shadow-2xs" : "text-slate-700")}
-                  >
-                    Round Trip
-                  </button>
+                    onSelectComplete={() => setAutoOpenTo(true)}
+                    onFocusNext={() => setAutoOpenTo(true)}
+                  />
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                    <span>Departure</span>
-                    <input
-                      type="date"
-                      min={localTodayIso()}
-                      max={addDaysIso(60)}
-                      value={departureDate}
-                      onChange={(e) => {
-                        const dVal = e.target.value || localTodayIso();
-                        selectDatePair(dVal, returnDate < dVal ? dVal : returnDate);
-                      }}
-                      className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold bg-slate-50"
-                    />
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                    <span>Return</span>
-                    <input
-                      type="date"
-                      min={departureDate}
-                      max={addDaysIso(60)}
-                      disabled={tripType !== "round_trip"}
-                      value={returnDate}
-                      onChange={(e) => selectDatePair(departureDate, e.target.value)}
-                      className={"rounded-xl border px-2.5 py-1.5 text-xs font-extrabold " + (tripType === "round_trip" ? "border-slate-300 bg-slate-50" : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed")}
-                    />
-                  </label>
-
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
-                    Departure in {computedDaysLeft} {computedDaysLeft === 1 ? "day" : "days"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Fare Mode Pills */}
-              <div className="sf-fare-mode-list flex flex-wrap items-center gap-2">
-                {FARE_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-pressed={fareMode === m.id}
-                    onClick={() => applyFareMode(m)}
-                    className={"sf-fare-mode-button " +
-                      "px-3.5 py-2 rounded-xl border text-left transition cursor-pointer " +
-                      (fareMode === m.id
-                        ? "bg-sky-50 border-sky-500 text-sky-950 shadow-2xs"
-                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100")
-                    }
-                  >
-                    <div className="text-xs font-extrabold">{m.label}</div>
-                    <div className="text-[10px] text-slate-500">{m.sub}</div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Main Search Inputs */}
-              <div className="sf-route-fields">
-                <div className="sf-route-pair">
-                  <div className="sf-field-group">
-                    <label className="sf-field-label">From</label>
-                    <div className="relative">
-                      <MapPin className="w-4 h-4 text-sky-600 absolute left-3 top-3" />
-                      <AirportCombobox
-                        label="FROM"
-                        value={origin}
-                        blockedIata={destination}
-                        onChange={(code) => {
-                          setOrigin(code);
-                          setSearchForm((previous) => ({
-                            ...previous,
-                            source_city: cityNameFor(code),
-                          }));
-                        }}
-                        onSelectComplete={() => setAutoOpenTo(true)}
-                        onFocusNext={() => setAutoOpenTo(true)}
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOrigin(destination);
-                      setDestination(origin);
-                      setSearchForm((previous) => ({
-                        ...previous,
-                        source_city: previous.destination_city,
-                        destination_city: previous.source_city,
-                      }));
-                    }}
-                    title="Swap origin and destination"
-                    aria-label="Swap origin and destination"
-                    className="sf-swap-button rounded-full bg-slate-100 text-slate-700 hover:bg-sky-100 hover:text-sky-700 border border-slate-200 cursor-pointer"
-                  >
-                    <ArrowLeftRight className="w-4 h-4" />
-                  </button>
-                  <div className="sf-field-group">
-                    <label className="sf-field-label">To</label>
-                    <div className="relative">
-                      <MapPin className="w-4 h-4 text-rose-500 absolute left-3 top-3" />
-                      <AirportCombobox
-                        label="TO"
-                        value={destination}
-                        blockedIata={origin}
-                        autoOpen={autoOpenTo}
-                        onChange={(code) => {
-                          setDestination(code);
-                          setSearchForm((previous) => ({
-                            ...previous,
-                            destination_city: cityNameFor(code),
-                          }));
-                          setAutoOpenTo(false);
-                        }}
-                        onSelectComplete={() => setAutoOpenTo(false)}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sf-travel-fields">
-                  <label className="sf-field-group">
-                    <span className="sf-field-label">Cabin class</span>
-                    <select
-                      value={searchForm.travel_class}
-                      onChange={(e) => setSearchForm({ ...searchForm, travel_class: e.target.value })}
-                      className="sf-form-control w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-slate-50"
-                    >
-                      {opts.classes.map((cl) => (
-                        <option key={cl} value={cl}>
-                          {cl}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="sf-field-group">
-                    <span className="sf-field-label">Days before departure</span>
-                    <output className="sf-form-control w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold bg-slate-50">
-                      {computedDaysLeft} {computedDaysLeft === 1 ? "day" : "days"}
-                    </output>
-                  </label>
-
-                  <label className="sf-field-group">
-                    <span className="sf-field-label">Adults</span>
-                    <select
-                      value={adults}
-                      onChange={(event) => setAdults(Number(event.target.value))}
-                      className="sf-form-control w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-slate-50"
-                    >
-                      {Array.from({ length: 9 }, (_, index) => index + 1).map((count) => (
-                        <option key={count} value={count}>{count}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="sf-field-group">
-                    <span className="sf-field-label">Children</span>
-                    <select
-                      value={childrenPax}
-                      onChange={(event) => setChildrenPax(Number(event.target.value))}
-                      className="sf-form-control w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-slate-50"
-                    >
-                      {Array.from({ length: 10 }, (_, count) => (
-                        <option key={count} value={count}>{count}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="sf-field-group">
-                    <span className="sf-field-label">Infants</span>
-                    <select
-                      value={infantsPax}
-                      onChange={(event) => setInfantsPax(Number(event.target.value))}
-                      className="sf-form-control w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-slate-50"
-                    >
-                      {Array.from({ length: 10 }, (_, count) => (
-                        <option key={count} value={count}>{count}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-
-              {/* Filters + Search CTA */}
-              <div className="sf-search-controls pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <div className="sf-search-filters flex flex-wrap gap-2">
-                  <select
-                    value={searchForm.departure_time}
-                    onChange={(e) => setSearchForm({ ...searchForm, departure_time: e.target.value })}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
-                  >
-                    {opts.departure_times.map((t) => (
-                      <option key={t} value={t}>
-                        Dep: {t.replace("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={searchForm.airline_filter}
-                    onChange={(e) => setSearchForm({ ...searchForm, airline_filter: e.target.value })}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
-                  >
-                    <option value="ALL">All Airlines</option>
-                    {opts.airlines.map((a) => (
-                      <option key={a} value={a}>
-                        {a.replace("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={searchForm.max_stops}
-                    onChange={(e) => setSearchForm({ ...searchForm, max_stops: e.target.value })}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold bg-slate-50"
-                  >
-                    <option value="">Any Stops</option>
-                    <option value="0">Non-stop</option>
-                    <option value="1">Up to 1 Stop</option>
-                  </select>
-                </div>
-
                 <button
-                  type="submit"
-                  disabled={searching}
-                  className="sf-primary-action inline-flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-extrabold py-3 px-7 rounded-2xl shadow-md cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setOrigin(destination);
+                    setDestination(origin);
+                    setSearchForm((previous) => ({
+                      ...previous,
+                      source_city: previous.destination_city,
+                      destination_city: previous.source_city,
+                    }));
+                  }}
+                  title="Swap origin and destination"
+                  aria-label="Swap origin and destination"
+                  className="sf-swap-button"
                 >
-                  <Plane className={searching ? "w-4 h-4 animate-bounce" : "w-4 h-4"} />
-                  {searching ? "Fetching your flights..." : "SEARCH FLIGHTS"}
+                  <ArrowLeftRight className="h-4 w-4" />
                 </button>
+                <div className="sf-search-tile sf-airport-tile sf-to-tile">
+                  <span className="sf-tile-label">TO</span>
+                  <AirportCombobox
+                    label="TO"
+                    value={destination}
+                    blockedIata={origin}
+                    autoOpen={autoOpenTo}
+                    onChange={(code) => {
+                      setDestination(code);
+                      setSearchForm((previous) => ({ ...previous, destination_city: cityNameFor(code) }));
+                      setAutoOpenTo(false);
+                    }}
+                    onSelectComplete={() => setAutoOpenTo(false)}
+                  />
+                </div>
+
+                <div className="sf-search-tile sf-departure-tile">
+                  <span className="sf-tile-label">DEPARTURE</span>
+                  <button
+                    type="button"
+                    className="sf-date-display"
+                    aria-label={`Departure date: ${formatTileDate(departureDate)}`}
+                    onClick={() => {
+                      const input = departureInputRef.current;
+                      if (typeof input?.showPicker === "function") input.showPicker();
+                      else input?.click();
+                    }}
+                  >
+                    <span className="sf-tile-value">{formatTileDate(departureDate)}</span>
+                    <span className="sf-tile-meta">{formatDateWeekday(departureDate)}</span>
+                  </button>
+                  <input
+                    ref={departureInputRef}
+                    type="date"
+                    min={localTodayIso()}
+                    max={addDaysIso(60)}
+                    value={departureDate}
+                    tabIndex={supportsNativeDatePicker ? -1 : undefined}
+                    aria-label="Departure date"
+                    onChange={(event) => {
+                      const date = event.target.value || localTodayIso();
+                      selectDatePair(date, returnDate < date ? date : returnDate);
+                    }}
+                    className={`sf-date-input ${supportsNativeDatePicker ? "is-hidden-picker" : "is-overlay"}`}
+                  />
+                </div>
+
+                <div className={`sf-search-tile sf-return-tile ${tripType !== "round_trip" ? "is-one-way" : ""}`}>
+                  <span className="sf-tile-label">RETURN</span>
+                  {tripType === "round_trip" ? (
+                    <>
+                      <button
+                        type="button"
+                        className="sf-date-display"
+                        aria-label={`Return date: ${formatTileDate(returnDate)}`}
+                        onClick={() => {
+                          const input = returnInputRef.current;
+                          if (typeof input?.showPicker === "function") input.showPicker();
+                          else input?.click();
+                        }}
+                      >
+                        <span className="sf-tile-value">{formatTileDate(returnDate)}</span>
+                        <span className="sf-tile-meta">{formatDateWeekday(returnDate)}</span>
+                      </button>
+                      <input
+                        ref={returnInputRef}
+                        type="date"
+                        min={departureDate}
+                        max={addDaysIso(60)}
+                        value={returnDate}
+                        tabIndex={supportsNativeDatePicker ? -1 : undefined}
+                        aria-label="Return date"
+                        onChange={(event) => selectDatePair(departureDate, event.target.value)}
+                        className={`sf-date-input ${supportsNativeDatePicker ? "is-hidden-picker" : "is-overlay"}`}
+                      />
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sf-date-display"
+                      onClick={() => {
+                        setTripType("round_trip");
+                        if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
+                      }}
+                    >
+                      <span className="sf-date-placeholder">Tap to add return</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="sf-search-tile sf-traveller-tile">
+                  <span className="sf-tile-label">TRAVELLERS &amp; CLASS</span>
+                  <div className="sf-traveller-selector" ref={travellerPopoverRef}>
+                    <button
+                      type="button"
+                      className="sf-traveller-trigger"
+                      aria-expanded={travellerPopoverOpen}
+                      aria-haspopup="dialog"
+                      onClick={() => setTravellerPopoverOpen((open) => !open)}
+                    >
+                      <span className="sf-traveller-value">
+                        {adults} Adult{adults === 1 ? "" : "s"}
+                        {childrenPax > 0 ? `, ${childrenPax} Child${childrenPax === 1 ? "" : "ren"}` : ""}
+                        {infantsPax > 0 ? `, ${infantsPax} Infant${infantsPax === 1 ? "" : "s"}` : ""}
+                      </span>
+                      <span className="sf-tile-meta">{activeCabin}</span>
+                    </button>
+                    {travellerPopoverOpen && (
+                      <div className="sf-traveller-popover" role="dialog" aria-label="Travellers and cabin class">
+                        {[
+                          {
+                            label: "Adults",
+                            count: adults,
+                            decrease: () => setAdults((count) => Math.max(1, count - 1)),
+                            increase: () => setAdults((count) => Math.min(9, count + 1)),
+                            canDecrease: adults > Math.max(1, infantsPax),
+                            canIncrease: passengers < 9,
+                          },
+                          {
+                            label: "Children",
+                            count: childrenPax,
+                            decrease: () => setChildrenPax((count) => Math.max(0, count - 1)),
+                            increase: () => setChildrenPax((count) => Math.min(9, count + 1)),
+                            canDecrease: childrenPax > 0,
+                            canIncrease: passengers < 9,
+                          },
+                          {
+                            label: "Infants",
+                            count: infantsPax,
+                            decrease: () => setInfantsPax((count) => Math.max(0, count - 1)),
+                            increase: () => setInfantsPax((count) => Math.min(adults, count + 1)),
+                            canDecrease: infantsPax > 0,
+                            canIncrease: infantsPax < adults && passengers < 9,
+                          },
+                        ].map((row) => (
+                          <div className="sf-passenger-row" key={row.label}>
+                            <span className="sf-passenger-label">{row.label}</span>
+                            <div className="sf-passenger-stepper">
+                              <button type="button" aria-label={`Decrease ${row.label.toLowerCase()}`} disabled={!row.canDecrease} onClick={row.decrease}>−</button>
+                              <span className="sf-passenger-count">{row.count}</span>
+                              <button type="button" aria-label={`Increase ${row.label.toLowerCase()}`} disabled={!row.canIncrease} onClick={row.increase}>+</button>
+                            </div>
+                          </div>
+                        ))}
+                        <div className="sf-cabin-options" aria-label="Cabin class">
+                          {opts.classes.map((cabin) => (
+                            <button
+                              key={cabin}
+                              type="button"
+                              aria-pressed={searchForm.travel_class === cabin}
+                              onClick={() => setSearchForm((previous) => ({ ...previous, travel_class: cabin }))}
+                            >
+                              {cabin}
+                            </button>
+                          ))}
+                        </div>
+                        <button type="button" className="sf-traveller-done" onClick={() => setTravellerPopoverOpen(false)}>
+                          Done
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
+
+              <div className="sf-search-preferences">
+                <div className="sf-quick-picks" role="group" aria-label="Fare and flight preferences">
+                  {FARE_MODES.filter((mode) => mode.id !== "early").map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={fareMode === mode.id}
+                      onClick={() => applyFareMode(mode)}
+                      className="sf-quick-pick"
+                    >
+                      {mode.id === "regular" ? "Regular" : mode.id === "nonstop" ? "Non-stop only" : "Business"}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="sf-more-options-toggle"
+                  aria-expanded={moreOptionsOpen}
+                  aria-controls="more-search-options"
+                  onClick={() => setMoreOptionsOpen((open) => !open)}
+                >
+                  More options <span aria-hidden="true">{moreOptionsOpen ? "−" : "+"}</span>
+                </button>
+                {moreOptionsOpen && (
+                  <div className="sf-more-options" id="more-search-options">
+                    <label>
+                      <span>Departure time</span>
+                      <select
+                        value={searchForm.departure_time}
+                        onChange={(event) => setSearchForm((previous) => ({ ...previous, departure_time: event.target.value }))}
+                      >
+                        {opts.departure_times.map((time) => (
+                          <option key={time} value={time}>{time.replace("_", " ")}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Airline</span>
+                      <select
+                        value={searchForm.airline_filter}
+                        onChange={(event) => setSearchForm((previous) => ({ ...previous, airline_filter: event.target.value }))}
+                      >
+                        <option value="ALL">All Airlines</option>
+                        {opts.airlines.map((airline) => (
+                          <option key={airline} value={airline}>{airline.replace("_", " ")}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Stops</span>
+                      <select
+                        value={searchForm.max_stops}
+                        onChange={(event) => setSearchForm((previous) => ({ ...previous, max_stops: event.target.value }))}
+                      >
+                        <option value="">Any Stops</option>
+                        <option value="0">Non-stop</option>
+                        <option value="1">Up to 1 Stop</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={searching}
+                className="sf-primary-action sf-search-submit inline-flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-extrabold rounded-2xl cursor-pointer"
+              >
+                <Plane className={searching ? "w-4 h-4 animate-bounce" : "w-4 h-4"} />
+                {searching ? "Fetching your flights..." : "SEARCH FLIGHTS"}
+              </button>
             </form>
             )}
 
@@ -2736,7 +2789,7 @@ function SmartFareInnerApp() {
                           <div className="font-extrabold text-slate-900">
                             {f.airline.replace("_", " ")}{" "}
                             {lowestFare === Number(f.per_adult_inr) && (
-                              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                                 Best Fare
                               </span>
                             )}
@@ -2762,7 +2815,7 @@ function SmartFareInnerApp() {
                           level={f.disruption?.risk_level || "Moderate"}
                           score={f.disruption?.disruption_risk_score ?? 0.22}
                         />
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           Illustrative delay ~{f.disruption?.avg_delay_mins_illustrative ?? 25}m • Cancel{" "}
                           {f.disruption?.cancel_rate_pct_illustrative ?? 1.8}%
                         </div>
@@ -2884,7 +2937,7 @@ function SmartFareInnerApp() {
                         className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
                       />
                       <div className="space-y-1">
-                        <span className="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
+                        <span className="inline-block text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
                         <div className="text-base font-black text-slate-900">{cityNameFor(r.from)} → {cityNameFor(r.to)}</div>
                         <p className="text-xs text-slate-600">{r.note}</p>
                       </div>
@@ -2909,10 +2962,10 @@ function SmartFareInnerApp() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={"text-[10px] font-extrabold px-2.5 py-0.5 rounded-full " + o.badgeCls}>
+                        <span className={"text-xs font-extrabold px-2.5 py-0.5 rounded-full " + o.badgeCls}>
                           {o.badge}
                         </span>
-                        <span className="text-[10px] font-mono font-bold text-slate-500">{o.code}</span>
+                        <span className="text-xs font-mono font-bold text-slate-500">{o.code}</span>
                       </div>
                       <h4 className="font-extrabold text-sm text-slate-900">{o.title}</h4>
                       <p className="text-xs text-slate-600">{o.desc}</p>
@@ -3186,7 +3239,7 @@ function SmartFareInnerApp() {
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
           <div>
             <p className="font-extrabold">Fare Locked ({formattedLockTimer}) &bull; {formatINR(stickyFareTotal)}</p>
-            <p className="text-[11px] text-emerald-800">
+            <p className="text-xs text-emerald-800">
               {cityNameFor(activeOrigin)} → {cityNameFor(activeDestination)} &bull; Auto-releases if inputs change
             </p>
           </div>
@@ -3202,13 +3255,11 @@ function SmartFareInnerApp() {
             </span>
             <div>
               <p className="sf-sticky-total text-xs sm:text-sm font-extrabold text-slate-900">
-                <span className="sf-sticky-route">{activeOrigin} &lt;-&gt; {activeDestination}</span>
-                {" . "}
+                <span className="sf-sticky-route">{activeOrigin} → {activeDestination}</span>
                 <span className="sf-sticky-per-adult">{formatINR(stickyFarePerAdult)} /adult</span>
-                {" . "}
-                <span className="sf-sticky-grand-total">Total {formatINR(stickyFareTotal)}</span>
+                <span className="sf-sticky-grand-total"><small>Total</small> {formatINR(stickyFareTotal)}</span>
               </p>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-xs text-slate-600">
                 {passengers} Pax ({fareType}, {activeCabin}) &bull; Depart: {departureDate}{tripType === "round_trip" ? ` · Return: ${returnDate}` : ""}
               </p>
             </div>

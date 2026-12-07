@@ -284,17 +284,17 @@ export default function AirportCombobox({
             ✈
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-extrabold text-slate-900 truncate">
+            <div className="sf-airport-row-city truncate">
               {highlightMatch(airport.city, query)},{" "}
               <span className="font-semibold text-slate-600">{airport.state}</span>
             </div>
             {!compact && (
-              <div className="text-[11px] text-slate-500 truncate">
+              <div className="sf-airport-row-name truncate">
                 {highlightMatch(airport.name, query)}
               </div>
             )}
             {isBlocked && (
-              <div className="text-[10px] font-bold text-rose-600 mt-0.5">
+              <div className="text-xs font-bold text-rose-600 mt-0.5">
                 Same as other leg — pick a different airport
               </div>
             )}
@@ -310,7 +310,7 @@ export default function AirportCombobox({
   let runningIndex = 0;
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className="sf-airport-combobox relative w-full">
       <div
         role="combobox"
         tabIndex={0}
@@ -320,7 +320,7 @@ export default function AirportCombobox({
         aria-activedescendant={activeOptionId}
         onClick={openSelector}
         onKeyDown={handleKeyDown}
-        className={`w-full rounded-2xl border bg-white px-3.5 py-2.5 text-left transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+        className={`sf-airport-trigger w-full rounded-xl border bg-white px-3.5 py-2.5 text-left transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 ${
           sameAirportConflict
             ? "border-rose-400 bg-rose-50/30"
             : isOpen
@@ -328,34 +328,31 @@ export default function AirportCombobox({
               : "border-slate-200 hover:border-sky-300"
         }`}
       >
-        <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-          {label}
-        </div>
         {selectedAirport ? (
-          <div className="mt-0.5">
-            <div className="text-xl sm:text-2xl font-black text-slate-900 leading-tight truncate">
+          <div className="min-w-0">
+            <div className="sf-airport-city truncate">
               {selectedAirport.city}
             </div>
-            <div className="text-[11px] font-medium text-slate-500 truncate mt-0.5">
+            <div className="sf-airport-meta truncate">
               {selectedAirport.iata}, {selectedAirport.name}
             </div>
           </div>
         ) : (
-          <div className="mt-1 text-sm font-bold text-slate-400 truncate">
+          <div className="sf-airport-city text-slate-400 truncate">
             {placeholder}
           </div>
         )}
       </div>
 
       {sameAirportConflict && (
-        <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">
+        <p className="mt-1 text-xs font-bold text-rose-600" role="alert">
           FROM and TO cannot be the same airport ({selectedAirport.iata}).
         </p>
       )}
 
       {isOpen && (
         <div
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[82vh] rounded-t-3xl bg-white border-t border-slate-200 shadow-2xl flex flex-col sm:static sm:inset-auto sm:z-40 sm:mt-2 sm:max-h-[420px] sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl overflow-hidden"
+          className="sf-airport-dropdown fixed inset-x-0 bottom-0 z-50 max-h-[82vh] rounded-t-2xl bg-white border-t border-slate-200 shadow-2xl flex flex-col sm:static sm:inset-auto sm:z-40 sm:mt-2 sm:max-h-[420px] sm:rounded-xl sm:border sm:border-slate-200 sm:shadow-xl overflow-hidden"
         >
           <div className="p-3 border-b border-slate-100 bg-slate-50/80 flex items-center gap-2">
             <span className="text-sm font-black text-sky-700">🔍</span>
@@ -388,7 +385,7 @@ export default function AirportCombobox({
               <>
                 {recentAirports.length > 0 && (
                   <div className="py-1.5">
-                    <div className="px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                    <div className="px-3.5 py-1 text-xs font-normal uppercase tracking-wide text-slate-500">
                       Recent Searches
                     </div>
                     {recentAirports.map((airport) => {
@@ -400,7 +397,7 @@ export default function AirportCombobox({
                 )}
 
                 <div className="py-1.5">
-                  <div className="px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-sky-700">
+                  <div className="px-3.5 py-1 text-xs font-normal uppercase tracking-wide text-slate-500">
                     Popular Cities
                   </div>
                   {popularAirports.map((airport) => {
@@ -414,7 +411,7 @@ export default function AirportCombobox({
               groupedSearchResults.map((grp) => (
                 <div key={grp.key} className="py-1">
                   {grp.groupLabel && (
-                    <div className="px-3.5 py-1 bg-sky-50/70 text-[10px] font-black uppercase tracking-wider text-sky-800">
+                    <div className="px-3.5 py-1 bg-sky-50/70 text-xs font-normal uppercase tracking-wide text-slate-500">
                       {grp.groupLabel}
                     </div>
                   )}

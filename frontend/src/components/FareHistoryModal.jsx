@@ -17,12 +17,33 @@ function FareTrendTooltip({ active, payload }) {
   );
 }
 
+function getNiceFareAxis(values) {
+  if (values.length === 0) return { domain: [0, 1], ticks: [0, 1] };
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const padding = maximum === minimum ? Math.max(1, maximum * 0.1) : (maximum - minimum) * 0.1;
+  const rawMinimum = Math.max(0, minimum - padding);
+  const rawMaximum = maximum + padding;
+  const rawStep = (rawMaximum - rawMinimum) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep || 1));
+  const normalizedStep = rawStep / magnitude;
+  const step = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude;
+  const domainMinimum = Math.floor(rawMinimum / step) * step;
+  const domainMaximum = Math.ceil(rawMaximum / step) * step;
+  const ticks = [];
+  for (let tick = domainMinimum; tick <= domainMaximum; tick += step) {
+    ticks.push(Math.round(tick));
+  }
+  return { domain: [domainMinimum, domainMaximum], ticks };
+}
+
 export default function FareHistoryModal({
   open,
   onClose,
   points,
   origin,
   destination,
+  cityNames = {},
   airline,
   tripType,
   departureDate,
@@ -53,13 +74,14 @@ export default function FareHistoryModal({
       )
     : [];
   const fares = safePoints.map((point) => point.fare);
+  const fareAxis = getNiceFareAxis(fares);
   const minimumFare = fares.length > 0 ? Math.min(...fares) : null;
   const averageFare = fares.length > 0 ? fares.reduce((total, fare) => total + fare, 0) / fares.length : null;
   const safeCurrentFare = Number.isFinite(currentFare) && currentFare > 0 ? currentFare : null;
   const nearLow = safeCurrentFare !== null && minimumFare !== null && safeCurrentFare <= minimumFare * 1.05;
   const belowAverage = safeCurrentFare !== null && averageFare !== null && safeCurrentFare < averageFare;
   const aboveAverage = safeCurrentFare !== null && averageFare !== null && safeCurrentFare > averageFare;
-  const route = `${origin || "—"} → ${destination || "—"}`;
+  const route = `${cityNames[origin] || origin || "—"} → ${cityNames[destination] || destination || "—"}`;
   const tripLabel = tripType === "round_trip" ? "Round trip" : "One way";
 
   return (
@@ -161,6 +183,8 @@ export default function FareHistoryModal({
                     width={76}
                     tick={{ fontSize: 11 }}
                     tickFormatter={formatINR}
+                    domain={fareAxis.domain}
+                    ticks={fareAxis.ticks}
                   />
                   <Tooltip content={<FareTrendTooltip />} />
                   {averageFare !== null && (

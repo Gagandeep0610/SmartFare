@@ -122,7 +122,10 @@ function airlineIdForFlight(flight, fallback = "6E") {
   if (airline.includes("indigo")) return "6E";
   if (airline.includes("vistara")) return "UK";
   if (airline.includes("akasa")) return "QP";
-  return fallback;
+  if (airline.includes("spicejet")) return "SG";
+  if (airline.includes("airasia")) return "I5";
+  if (airline.includes("gofirst")) return "G8";
+  return airline.toUpperCase() || fallback;
 }
 
 function hashSeed(str) {

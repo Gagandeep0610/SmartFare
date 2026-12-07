@@ -57,6 +57,7 @@ export default function FareAlertPanel({
   onOpenChange,
   origin,
   destination,
+  cityNames = {},
   airline,
   tripType,
   departureDate,
@@ -76,6 +77,8 @@ export default function FareAlertPanel({
 
   const currentOrigin = String(origin || "").trim().toUpperCase();
   const currentDestination = String(destination || "").trim().toUpperCase();
+  const currentOriginLabel = cityNames[currentOrigin] || currentOrigin;
+  const currentDestinationLabel = cityNames[currentDestination] || currentDestination;
   const currentAirline = String(airline || "ALL");
   const currentTripType = TRIP_TYPES.has(tripType) ? tripType : "one_way";
   const currentDepartureDate = String(departureDate || "");
@@ -215,7 +218,7 @@ export default function FareAlertPanel({
                   Fare alerts
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  {currentOrigin} → {currentDestination} · {currentAirline === "ALL" ? "All airlines" : currentAirline} ·{" "}
+                  {currentOriginLabel} → {currentDestinationLabel} · {currentAirline === "ALL" ? "All airlines" : currentAirline} ·{" "}
                   {tripTypeLabel(currentTripType)} · Depart {currentDepartureDate}
                   {currentTripType === "round_trip" ? ` · Return ${currentReturnDate}` : ""} · {currentCabin} · {currentFareType}
                 </p>
@@ -309,7 +312,7 @@ export default function FareAlertPanel({
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-sm font-black text-slate-900">
-                              {alert.origin} → {alert.destination} · {alert.airline === "ALL" ? "All airlines" : alert.airline} ·{" "}
+                              {cityNames[alert.origin] || alert.origin} → {cityNames[alert.destination] || alert.destination} · {alert.airline === "ALL" ? "All airlines" : alert.airline} ·{" "}
                               {tripTypeLabel(alert.tripType)} · Depart {alert.departureDate || "—"}
                               {alert.tripType === "round_trip" ? ` · Return ${alert.returnDate || "—"}` : ""}
                               {alert.cabin ? ` · ${alert.cabin}` : ""}{alert.fareType ? ` · ${alert.fareType}` : ""}

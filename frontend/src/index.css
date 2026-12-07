@@ -215,6 +215,11 @@ select:focus-visible {
   scrollbar-width: none;
 }
 
+.sf-mobile-menu-toggle,
+.sf-nav-mobile-label {
+  display: none;
+}
+
 .sf-nav::-webkit-scrollbar,
 .sf-faq-topics::-webkit-scrollbar {
   display: none;
@@ -305,6 +310,10 @@ select:focus-visible {
   font-size: var(--fs-lg);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sf-route-iata {
+  display: none;
 }
 
 .sf-hero-flight-path {
@@ -2231,6 +2240,142 @@ footer {
 
   .sf-leg-time {
     font-size: var(--fs-xs);
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --sf-navbar-height: 64px;
+  }
+
+  .sf-header-inner {
+    position: static;
+    height: 64px;
+    min-height: 64px;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding-block: 0;
+  }
+
+  .sf-brand {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .sf-brand-mark {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    place-items: center;
+    padding: 0;
+  }
+
+  .sf-brand-chip,
+  .sf-brand-tagline {
+    display: none;
+  }
+
+  .sf-mobile-menu-toggle {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .sf-nav {
+    position: absolute;
+    z-index: 41;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    width: 100%;
+    max-height: calc(100dvh - 64px - var(--sf-modify-bar-height) - var(--sf-sticky-height) - 8px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    overflow-y: auto;
+    padding: 0.5rem 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .sf-nav.is-open {
+    display: grid;
+  }
+
+  .sf-nav button {
+    display: flex;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    text-align: left;
+  }
+
+  .sf-nav-mobile-label {
+    display: inline;
+  }
+
+  .sf-nav-desktop-label {
+    display: none;
+  }
+
+  .sf-hero {
+    padding-top: 1.2rem;
+    padding-bottom: 1rem;
+  }
+
+  .sf-hero-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .sf-hero-route-card {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  }
+
+  .sf-route-endpoint {
+    align-items: center;
+    text-align: center;
+  }
+
+  .sf-route-label {
+    display: none;
+  }
+
+  .sf-route-iata {
+    display: block;
+    order: -1;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-bold);
+  }
+
+  .sf-route-endpoint strong {
+    overflow: visible;
+    font-size: var(--fs-sm);
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sf-main.sf-home-main {
+    margin-top: 0;
+    gap: 1rem;
   }
 }
 

@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Tag,
   BellRing,
+  Menu,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -1388,6 +1389,7 @@ function SmartFareInnerApp() {
   const [meta, setMeta] = useState(FALLBACK_META);
   const [metaNotice, setMetaNotice] = useState("");
   const [activeTab, setActiveTab] = useState("search");
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [fareMode, setFareMode] = useState("regular");
 
   const [token, setToken] = useState(() => localStorage.getItem("smartfare_token") || "");
@@ -2164,37 +2166,53 @@ function SmartFareInnerApp() {
       {/* Classic Light Topbar + Minimal Aviation Hero */}
       <header className="sf-header bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="sf-header-inner sf-container py-3 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setActiveTab("search")} className="sf-brand flex items-center gap-2.5 cursor-pointer">
-            <div className="bg-gradient-to-br from-sky-600 to-blue-700 text-white p-2 rounded-xl shadow-xs">
+          <button type="button" onClick={() => { setActiveTab("search"); setIsMobileNavOpen(false); }} className="sf-brand flex items-center gap-2.5 cursor-pointer">
+            <div className="sf-brand-mark bg-gradient-to-br from-sky-600 to-blue-700 text-white p-2 rounded-xl shadow-xs">
               <Plane className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xl font-black tracking-tight text-slate-900">SmartFare</span>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                <span className="sf-brand-chip text-xs font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
                   INR • ML Fare
                 </span>
               </div>
-              <p className="text-xs text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
+              <p className="sf-brand-tagline text-xs text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
             </div>
           </button>
 
-          <nav className="sf-nav flex flex-wrap items-center gap-1.5" aria-label="Main navigation">
-            <button onClick={() => setActiveTab("search")} className={navCls("search")}>
+          <button
+            type="button"
+            className="sf-mobile-menu-toggle"
+            aria-label={isMobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={isMobileNavOpen}
+            aria-controls="sf-primary-navigation"
+            onClick={() => setIsMobileNavOpen((open) => !open)}
+          >
+            {isMobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          <nav
+            id="sf-primary-navigation"
+            className={`sf-nav flex flex-wrap items-center gap-1.5${isMobileNavOpen ? " is-open" : ""}`}
+            aria-label="Main navigation"
+          >
+            <button onClick={() => { setActiveTab("search"); setIsMobileNavOpen(false); }} className={navCls("search")}>
               <Plane className="w-4 h-4" />
               Flights
             </button>
-            <button onClick={() => setActiveTab("dgca")} className={navCls("dgca")}>
+            <button onClick={() => { setActiveTab("dgca"); setIsMobileNavOpen(false); }} className={navCls("dgca")}>
               <Scale className="w-4 h-4" />
               DGCA Rights
             </button>
-            <button onClick={() => setActiveTab("bookings")} className={navCls("bookings")}>
+            <button onClick={() => { setActiveTab("bookings"); setIsMobileNavOpen(false); }} className={navCls("bookings")}>
               <Ticket className="w-4 h-4" />
-              My Trips ({bookings.length})
+              <span className="sf-nav-desktop-label">My Trips ({bookings.length})</span>
+              <span className="sf-nav-mobile-label">My Trips</span>
             </button>
             <button
               type="button"
-              onClick={() => setFareAlertsOpen(true)}
+              onClick={() => { setFareAlertsOpen(true); setIsMobileNavOpen(false); }}
               aria-haspopup="dialog"
               className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
             >
@@ -2203,7 +2221,7 @@ function SmartFareInnerApp() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("trends")}
+              onClick={() => { setActiveTab("trends"); setIsMobileNavOpen(false); }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
             >
               <TrendingUp className="h-4 w-4" />
@@ -2212,7 +2230,7 @@ function SmartFareInnerApp() {
 
             {user ? (
               <button
-                onClick={handleLogout}
+                onClick={() => { handleLogout(); setIsMobileNavOpen(false); }}
                 className="ml-1 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -2220,7 +2238,7 @@ function SmartFareInnerApp() {
               </button>
             ) : (
               <button
-                onClick={() => setActiveTab("auth")}
+                onClick={() => { setActiveTab("auth"); setIsMobileNavOpen(false); }}
                 className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
@@ -2270,16 +2288,18 @@ function SmartFareInnerApp() {
           </div>
           <div className="sf-hero-route-card" aria-hidden="true">
             <div className="sf-route-endpoint">
-              <span>FROM</span>
+              <span className="sf-route-label">FROM</span>
               <strong>{cityNameFor(activeOrigin)}</strong>
+              <span className="sf-route-iata">{activeOrigin}</span>
             </div>
             <div className="sf-hero-flight-path">
               <span className="sf-hero-flight-line" />
               <Plane className="sf-hero-plane h-5 w-5" />
             </div>
             <div className="sf-route-endpoint">
-              <span>TO</span>
+              <span className="sf-route-label">TO</span>
               <strong>{cityNameFor(activeDestination)}</strong>
+              <span className="sf-route-iata">{activeDestination}</span>
             </div>
             <span className="sf-route-caption">Round trip fares updated as you plan</span>
           </div>

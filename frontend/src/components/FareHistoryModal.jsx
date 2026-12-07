@@ -51,6 +51,7 @@ export default function FareHistoryModal({
   cabin,
   fareType,
   currentFare,
+  embedded = false,
 }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -86,16 +87,18 @@ export default function FareHistoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      className={embedded ? "sf-fare-history-page" : "fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!embedded && event.target === event.currentTarget) onClose();
       }}
     >
       <section
-        role="dialog"
-        aria-modal="true"
+        role={embedded ? "region" : "dialog"}
+        aria-modal={embedded ? undefined : "true"}
         aria-labelledby="fare-history-title"
-        className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
+        className={embedded
+          ? "sf-fare-history-panel w-full rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
+          : "max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7"}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>

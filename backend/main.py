@@ -1,9 +1,13 @@
-﻿from typing import List, Optional
+from io import BytesIO
+from typing import List, Optional
 import uuid
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from sqlalchemy.orm import Session
 
 from backend.auth import create_access_token, get_current_user, hash_password, verify_password
@@ -46,7 +50,7 @@ class SearchRequest(BaseModel):
     departure_time: str = "Morning"
     arrival_time: str = "Evening"
     travel_class: str = "Economy"
-    days_left: int = Field(15, ge=1, le=60)
+    days_left: int = Field(15, ge=0, le=60)
     airline_filter: Optional[str] = None
     max_stops: Optional[int] = Field(None, ge=0, le=2)
 
@@ -60,7 +64,7 @@ class PredictRequest(BaseModel):
     travel_class: str = "Economy"
     stops_num: int = Field(0, ge=0, le=2)
     duration_hrs: float = Field(2.2, gt=0.2, le=30.0)
-    days_left: int = Field(15, ge=1, le=60)
+    days_left: int = Field(15, ge=0, le=60)
 
 
 class BookingCreateRequest(BaseModel):
@@ -73,7 +77,7 @@ class BookingCreateRequest(BaseModel):
     travel_class: str = "Economy"
     stops_num: int = Field(0, ge=0, le=2)
     duration_hrs: float = Field(2.2, gt=0.2, le=30.0)
-    days_left: int = Field(15, ge=1, le=60)
+    days_left: int = Field(15, ge=0, le=60)
     passenger_name: str = Field(..., min_length=2, max_length=120)
     passenger_email: str = Field(..., min_length=5, max_length=180)
 
@@ -402,46 +406,24 @@ def download_booking_pdf(
 
 @app.get("/api/bookings/{pnr}/procedures-pdf")
 def airport_procedures_pdf(pnr: str):
-    from fastapi.responses import Response
-    clean_pnr = re.sub(r"[^A-Za-z0-9_-]", "", pnr or "")
-    lines = [
-        f"SMARTFARE - AIRPORT PROCEDURES GUIDE (PNR: {clean_pnr})",
-        "1. Arrive 2-3 hrs early; complete web check-in and bag tag drop in advance.",
-        "2. Carry valid photo ID and boarding pass; keep power banks in cabin baggage.",
-        "3. Report to boarding gate 45 mins prior; check DGCA rules for delays.",
+    clean_pnr = "".join(character for character in (pnr or "") if character.isalnum() or character in "-_")
+    buffer = BytesIO()
+    document = SimpleDocTemplate(buffer, pagesize=A4)
+    styles = getSampleStyleSheet()
+    elements = [
+        Paragraph("SmartFare - Airport Procedures Guide", styles["Title"]),
+        Spacer(1, 12),
+        Paragraph(f"PNR: {clean_pnr}", styles["Normal"]),
+        Spacer(1, 12),
+        Paragraph("1. Arrive 2-3 hours early; complete web check-in and bag-tag drop in advance.", styles["Normal"]),
+        Spacer(1, 8),
+        Paragraph("2. Carry valid photo ID and boarding pass; keep power banks in cabin baggage.", styles["Normal"]),
+        Spacer(1, 8),
+        Paragraph("3. Report to the boarding gate 45 minutes before departure and check current DGCA guidance for delays.", styles["Normal"]),
     ]
-    stream = "BT /F1 11 Tf 45 740 Td 18 TL " + " ".join(
-        "(" + ln.replace("(", "[").replace(")", "]") + ") Tj T*" for ln in lines
-    ) + " ET"
-    pdf = (
-        "%PDF-1.4
-"
-        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-"
-        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
-"
-        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
-"
-        f"4 0 obj << /Length {len(stream)} >> stream
-{stream}
-endstream endobj
-"
-        "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
-"
-        "xref
-0 6
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-0000000240 00000 n 
-0000000410 00000 n 
-"
-        "trailer << /Size 6 /Root 1 0 R >>
-startxref
-480
-%%EOF"
-    ).encode("latin-1", errors="replace")
+    document.build(elements)
+    pdf = buffer.getvalue()
+    buffer.close()
     return Response(
         content=pdf,
         media_type="application/pdf",

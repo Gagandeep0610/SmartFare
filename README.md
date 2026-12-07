@@ -6,8 +6,9 @@ Full-stack flight fare search, fare trajectory tracking, PNR booking, and DGCA p
 - **Backend API:** [https://smartfare-vn3w.onrender.com](https://smartfare-vn3w.onrender.com)
 
 ## Key Features
-- **Flight Search & Popular Routes:** Search flights across Indian cities, filter by stops and travel class, and explore popular routes.
+- **Flight Search & Popular Routes:** Search one-way or round-trip fares by route and date; popular route cards submit searches immediately. Refine results by price, airline, stops, times, duration, and available flight details, then sort or reset filters.
 - **Fare Trajectory Analysis:** Switch fare day modes and view fare movement trends before booking.
+- **Fare Summary & Price Lock:** Keep a trip-aware sticky fare summary visible on the Flights tab and lock its fare for 15 minutes; route, date, passenger, cabin, airline, or filter changes release the lock.
 - **Fare Alerts & Price Watchlist:** Create, pause, and delete browser-saved INR target alerts for a selected route, airline, and trip type, with live fare threshold indicators.
 - **Fare History & Price Trend:** Review deterministic fare estimates around the selected departure date with minimum, average, current fare, and trend-low signals.
 - **User Auth & Bookings:** Register/login, book flights with generated PNRs, view bookings under *My Bookings*, download PDF tickets, and cancel bookings.

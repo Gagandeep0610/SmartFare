@@ -93,6 +93,38 @@ function normalizeAirport(codeOrCity) {
   return upper.slice(0, 3) || "BLR";
 }
 
+export function formatINR(amount) {
+  return `₹${Math.round(Number(amount) || 0).toLocaleString("en-IN")}`;
+}
+
+export function getDaysUntilDeparture(dateString, now = new Date()) {
+  if (typeof dateString !== "string" || !dateString) return 0;
+  const departure = new Date(`${dateString}T00:00:00`);
+  if (Number.isNaN(departure.getTime())) return 0;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const departureDay = new Date(departure.getFullYear(), departure.getMonth(), departure.getDate());
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const departureUtc = Date.UTC(departureDay.getFullYear(), departureDay.getMonth(), departureDay.getDate());
+  return Math.max(0, Math.round((departureUtc - todayUtc) / 86400000));
+}
+
+function localDateIso() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+}
+
+function airlineIdForFlight(flight, fallback = "6E") {
+  const code = String(flight?.flight_number || "").match(/^([A-Z0-9]{2})-/i)?.[1];
+  if (code) return code.toUpperCase();
+  const airline = String(flight?.airline || fallback).toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (airline.includes("airindiaexpress")) return "IX";
+  if (airline.includes("airindia")) return "AI";
+  if (airline.includes("indigo")) return "6E";
+  if (airline.includes("vistara")) return "UK";
+  if (airline.includes("akasa")) return "QP";
+  return fallback;
+}
+
 function hashSeed(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i += 1) {
@@ -127,10 +159,11 @@ function estimateDistanceKm(origCode, destCode) {
 }
 
 function getDemandMultiplier(dateStr) {
-  const parsed = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date("2026-12-15T00:00:00");
-  const validDate = Number.isNaN(parsed.getTime()) ? new Date("2026-12-15T00:00:00") : parsed;
-  const nowRef = new Date("2026-12-07T00:00:00");
-  const diffDays = Math.round((validDate.getTime() - nowRef.getTime()) / 86400000);
+  const parsed = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+  const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const diffDays = getDaysUntilDeparture(
+    `${validDate.getFullYear()}-${String(validDate.getMonth() + 1).padStart(2, "0")}-${String(validDate.getDate()).padStart(2, "0")}`,
+  );
 
   let leadFactor = 1;
   if (diffDays <= 7) leadFactor = 1.28;
@@ -150,7 +183,7 @@ function getDemandMultiplier(dateStr) {
 export function calculateFare({
   origin = "BLR",
   destination = "DEL",
-  date = "2026-12-15",
+  date = localDateIso(),
   cabin = "Economy",
   fareType = "Regular",
   adults = 1,
@@ -222,5 +255,212 @@ export function calculateFare({
     perAdult,
     total,
     breakdown,
+  };
+}
+
+export function getTripPricing({
+  origin = "BLR",
+  destination = "DEL",
+  departureDate,
+  returnDate,
+  cabin = "Economy",
+  fareType = "Regular",
+  adults = 1,
+  children = 0,
+  infants = 0,
+  airlineFilter = "ALL",
+  tripType = "round_trip",
+  outboundFlight,
+  returnFlight,
+  availableOutboundFlights,
+  availableReturnFlights,
+} = {}) {
+  const hasAvailabilityData =
+    Array.isArray(availableOutboundFlights) || Array.isArray(availableReturnFlights);
+  const outboundFlights = Array.isArray(availableOutboundFlights) ? availableOutboundFlights : [];
+  const returnFlights = Array.isArray(availableReturnFlights) ? availableReturnFlights : [];
+  const adultCount = Math.max(0, Number(adults) || 0);
+  const childCount = Math.max(0, Number(children) || 0);
+  const infantCount = Math.max(0, Number(infants) || 0);
+  const outboundAirline = airlineIdForFlight(outboundFlight, airlineFilter === "ALL" ? "6E" : airlineFilter);
+  const returnAirline = airlineIdForFlight(returnFlight, "AI");
+  const fareForLeg = (legOrigin, legDestination, date, airlineId, passengerCounts) =>
+    calculateFare({
+      origin: legOrigin,
+      destination: legDestination,
+      date,
+      cabin,
+      fareType,
+      airlineId,
+      ...passengerCounts,
+    });
+  const passengerMixForLeg = (legOrigin, legDestination, date, airlineId) => {
+    const adultFare = fareForLeg(legOrigin, legDestination, date, airlineId, {
+      adults: 1,
+      children: 0,
+      infants: 0,
+    });
+    const childrenFare = fareForLeg(legOrigin, legDestination, date, airlineId, {
+      adults: 0,
+      children: childCount,
+      infants: 0,
+    });
+    const infantFare = fareForLeg(legOrigin, legDestination, date, airlineId, {
+      adults: 0,
+      children: 0,
+      infants: infantCount,
+    });
+    const amountFor = (key) =>
+      adultFare[key] * adultCount + childrenFare[key] + infantFare[key];
+    return {
+      adultFare,
+      childrenFare,
+      infantFare,
+      base: amountFor("base"),
+      taxes: amountFor("taxes"),
+      fuelSurcharge: amountFor("fuelSurcharge"),
+      convenienceFee: amountFor("convenienceFee"),
+      total: amountFor("total"),
+      breakdown: adultFare.breakdown.map((row, index) => ({
+        ...row,
+        amount:
+          row.amount * adultCount +
+          childrenFare.breakdown[index].amount +
+          infantFare.breakdown[index].amount,
+      })),
+    };
+  };
+  const outbound = passengerMixForLeg(origin, destination, departureDate, outboundAirline);
+  const outboundAdult = outbound.adultFare;
+  const outboundChildren = outbound.childrenFare;
+  const outboundInfants = outbound.infantFare;
+  const hasReturn = Boolean(returnFlight);
+  const inbound = hasReturn
+    ? passengerMixForLeg(destination, origin, returnDate, returnAirline)
+    : null;
+  const inboundAdult = inbound?.adultFare || null;
+  const inboundChildren = inbound?.childrenFare || null;
+  const inboundInfants = inbound?.infantFare || null;
+  const activeLegs = inbound ? [outbound, inbound] : [outbound];
+  const sum = (key) => activeLegs.reduce((total, leg) => total + leg[key], 0);
+  const totalForPair = (outboundOption, returnOption, depDate = departureDate, retDate = returnDate) => {
+    const out = passengerMixForLeg(
+      origin,
+      destination,
+      depDate,
+      airlineIdForFlight(outboundOption, outboundAirline),
+    );
+    const ret = passengerMixForLeg(
+      destination,
+      origin,
+      retDate,
+      airlineIdForFlight(returnOption, returnAirline),
+    );
+    return out.total + ret.total;
+  };
+  const perAdultForLeg = (flight, legOrigin, legDestination, date, fallbackAirline) =>
+    calculateFare({
+      origin: legOrigin,
+      destination: legDestination,
+      date,
+      cabin,
+      fareType,
+      adults: 1,
+      children: 0,
+      infants: 0,
+      airlineId: airlineIdForFlight(flight, fallbackAirline),
+    }).perAdult;
+  const perAdultForPair = (outboundOption, returnOption, depDate = departureDate, retDate = returnDate) =>
+    perAdultForLeg(outboundOption, origin, destination, depDate, outboundAirline) +
+    perAdultForLeg(returnOption, destination, origin, retDate, returnAirline);
+  const matchesAirline = (flight) => {
+    if (!airlineFilter || airlineFilter === "ALL") return true;
+    const filter = String(airlineFilter).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const airline = String(flight?.airline || flight?.flight_id || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    const filterCode = airlineIdForFlight({}, airlineFilter);
+    return (
+      airline.includes(filter) ||
+      filter.includes(airline) ||
+      airlineIdForFlight(flight) === filterCode
+    );
+  };
+  const outboundOptions = outboundFlights.filter(matchesAirline);
+  const returnOptions = returnFlights.filter(matchesAirline);
+  let currentCheapestFare;
+  let currentCheapestTotal;
+  if (tripType === "round_trip" && outboundOptions.length > 0 && returnOptions.length > 0) {
+    currentCheapestFare = outboundOptions.reduce((cheapest, out) => {
+      const fare = returnOptions.reduce(
+        (minimum, ret) => Math.min(minimum, perAdultForPair(out, ret)),
+        Number.POSITIVE_INFINITY,
+      );
+      return Math.min(cheapest, fare);
+    }, Number.POSITIVE_INFINITY);
+    currentCheapestTotal = outboundOptions.reduce((cheapest, out) => {
+      const fare = returnOptions.reduce(
+        (minimum, ret) => Math.min(minimum, totalForPair(out, ret)),
+        Number.POSITIVE_INFINITY,
+      );
+      return Math.min(cheapest, fare);
+    }, Number.POSITIVE_INFINITY);
+  } else if (tripType === "one_way" && outboundOptions.length > 0) {
+    currentCheapestFare = outboundOptions.reduce(
+      (cheapest, flight) =>
+        Math.min(
+          cheapest,
+          perAdultForLeg(flight, origin, destination, departureDate, outboundAirline),
+        ),
+      Number.POSITIVE_INFINITY,
+    );
+    currentCheapestTotal = outboundOptions.reduce(
+      (cheapest, flight) =>
+        Math.min(
+          cheapest,
+          passengerMixForLeg(
+            origin,
+            destination,
+            departureDate,
+            airlineIdForFlight(flight, outboundAirline),
+          ).total,
+        ),
+      Number.POSITIVE_INFINITY,
+    );
+  } else if (hasAvailabilityData) {
+    currentCheapestFare = null;
+    currentCheapestTotal = null;
+  } else {
+    currentCheapestFare = tripType === "round_trip" && inbound
+      ? outboundAdult.perAdult + inboundAdult.perAdult
+      : outboundAdult.perAdult;
+    currentCheapestTotal = tripType === "round_trip" && inbound
+      ? outbound.total + inbound.total
+      : outbound.total;
+  }
+
+  return {
+    outboundPerAdult: outboundAdult.perAdult,
+    returnPerAdult: inboundAdult?.perAdult || 0,
+    roundTripPerAdult: outboundAdult.perAdult + (inboundAdult?.perAdult || 0),
+    paxBreakdown: {
+      adults: { count: adultCount, outbound: adultCount * outboundAdult.total, return: adultCount * (inboundAdult?.total || 0) },
+      children: { count: childCount, outbound: outboundChildren.total, return: inboundChildren?.total || 0 },
+      infants: { count: infantCount, outbound: outboundInfants.total, return: inboundInfants?.total || 0 },
+    },
+    taxes: sum("taxes"),
+    fees: sum("fuelSurcharge") + sum("convenienceFee"),
+    grandTotal: sum("total"),
+    currentCheapestFare,
+    currentCheapestTotal,
+    base: sum("base"),
+    fuelSurcharge: sum("fuelSurcharge"),
+    convenienceFee: sum("convenienceFee"),
+    breakdown: activeLegs.flatMap((leg, index) =>
+      leg.breakdown.map((row) => ({
+        ...row,
+        label: `${index === 0 ? "Outbound" : "Return"} · ${row.label}`,
+      })),
+    ),
   };
 }

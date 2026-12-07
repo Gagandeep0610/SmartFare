@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BellRing, CheckCircle2, Pause, Play, Trash2, X } from "lucide-react";
+import { formatINR } from "../fare/fareEngine.js";
 
 const STORAGE_KEY = "smartfare_fare_alerts_v1";
 const TRIP_TYPES = new Set(["one_way", "round_trip"]);
@@ -47,10 +48,6 @@ function normalizeAirline(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function formatRupees(amount) {
-  return `₹${Number(amount).toLocaleString("en-IN")}`;
-}
-
 function tripTypeLabel(tripType) {
   return tripType === "round_trip" ? "Round trip" : "One way";
 }
@@ -62,8 +59,12 @@ export default function FareAlertPanel({
   destination,
   airline,
   tripType,
+  departureDate,
+  returnDate,
+  cabin,
+  fareType,
   currentFare,
-  currentFareLabel = "Current fare",
+  currentFareLabel = "Cheapest fare right now",
 }) {
   const [loadedState] = useState(readFareAlerts);
   const [alerts, setAlerts] = useState(loadedState.alerts);
@@ -77,13 +78,21 @@ export default function FareAlertPanel({
   const currentDestination = String(destination || "").trim().toUpperCase();
   const currentAirline = String(airline || "ALL");
   const currentTripType = TRIP_TYPES.has(tripType) ? tripType : "one_way";
+  const currentDepartureDate = String(departureDate || "");
+  const currentReturnDate = String(returnDate || "");
+  const currentCabin = String(cabin || "Economy");
+  const currentFareType = String(fareType || "Regular");
   const hasCurrentFare = Number.isFinite(currentFare) && currentFare > 0;
 
   const isMatchingAlert = (alert) =>
     alert.origin === currentOrigin &&
     alert.destination === currentDestination &&
     normalizeAirline(alert.airline) === normalizeAirline(currentAirline) &&
-    alert.tripType === currentTripType;
+    alert.tripType === currentTripType &&
+    alert.departureDate === currentDepartureDate &&
+    (currentTripType !== "round_trip" || alert.returnDate === currentReturnDate) &&
+    alert.cabin === currentCabin &&
+    alert.fareType === currentFareType;
   const triggeredAlerts = alerts.filter(
     (alert) => alert.active && isMatchingAlert(alert) && hasCurrentFare && currentFare <= alert.targetFare,
   );
@@ -133,6 +142,10 @@ export default function FareAlertPanel({
       destination: currentDestination,
       airline: currentAirline,
       tripType: currentTripType,
+      departureDate: currentDepartureDate,
+      returnDate: currentReturnDate,
+      cabin: currentCabin,
+      fareType: currentFareType,
       targetFare: parsedTarget,
       active: true,
       createdAt: new Date().toISOString(),
@@ -165,7 +178,7 @@ export default function FareAlertPanel({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-extrabold">Fare alert reached</p>
             <p className="mt-0.5 text-xs">
-              {currentFareLabel}: {formatRupees(currentFare)} is at or below{" "}
+              {currentFareLabel}: {formatINR(currentFare)} is at or below{" "}
               {triggeredAlerts.length === 1 ? "your target" : `${triggeredAlerts.length} active targets`}.
             </p>
           </div>
@@ -203,7 +216,8 @@ export default function FareAlertPanel({
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
                   {currentOrigin} → {currentDestination} · {currentAirline === "ALL" ? "All airlines" : currentAirline} ·{" "}
-                  {tripTypeLabel(currentTripType)}
+                  {tripTypeLabel(currentTripType)} · Depart {currentDepartureDate}
+                  {currentTripType === "round_trip" ? ` · Return ${currentReturnDate}` : ""} · {currentCabin} · {currentFareType}
                 </p>
               </div>
               <button
@@ -219,10 +233,11 @@ export default function FareAlertPanel({
             <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-sky-800">{currentFareLabel}</p>
               <p className="mt-1 text-2xl font-black text-slate-900">
-                {hasCurrentFare ? formatRupees(currentFare) : "Fare unavailable"}
+                {hasCurrentFare ? formatINR(currentFare) : "Fare unavailable"}
               </p>
+              {hasCurrentFare && <p className="mt-1 text-xs font-semibold text-slate-600">Per adult</p>}
               <p className="mt-1 text-xs text-slate-600">
-                Alerts apply to this route, airline selection, and trip type.
+                Alerts apply to this route, dates, trip type, cabin, fare type, and airline filter.
               </p>
             </div>
 
@@ -295,11 +310,13 @@ export default function FareAlertPanel({
                           <div className="min-w-0">
                             <p className="text-sm font-black text-slate-900">
                               {alert.origin} → {alert.destination} · {alert.airline === "ALL" ? "All airlines" : alert.airline} ·{" "}
-                              {tripTypeLabel(alert.tripType)}
+                              {tripTypeLabel(alert.tripType)} · Depart {alert.departureDate || "—"}
+                              {alert.tripType === "round_trip" ? ` · Return ${alert.returnDate || "—"}` : ""}
+                              {alert.cabin ? ` · ${alert.cabin}` : ""}{alert.fareType ? ` · ${alert.fareType}` : ""}
                             </p>
                             <p className="mt-1 text-xs text-slate-600">
-                              Target {formatRupees(alert.targetFare)}
-                              {matches && hasCurrentFare ? ` · Current ${formatRupees(currentFare)}` : ""}
+                              Target {formatINR(alert.targetFare)}
+                              {matches && hasCurrentFare ? ` · Current ${formatINR(currentFare)}` : ""}
                             </p>
                             <p className={`mt-1 text-xs font-extrabold ${reached ? "text-emerald-800" : "text-slate-500"}`}>
                               {reached

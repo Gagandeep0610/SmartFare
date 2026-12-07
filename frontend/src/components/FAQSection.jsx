@@ -14,14 +14,14 @@ const FAQ_ITEMS = [
     category: "Fares & pricing",
     question: "Are the Fare History prices recorded ticket prices?",
     answer:
-      "No. The trend view generates deterministic estimates for nearby departure-date windows. It is not a feed of past airline bookings or live market prices.",
+      "No. The trend view generates deterministic estimates for nearby departure-date windows and shows the cheapest fare for your current route, dates, trip type, cabin, passenger mix, and airline filter. It is not a feed of past airline bookings or live market prices.",
   },
   {
     id: "fare-alerts",
     category: "Fares & pricing",
     question: "How do Fare Alerts and the watchlist work?",
     answer:
-      "Create a target for the selected route, airline filter, and trip type. SmartFare shows an in-app indicator when the matching current fare reaches that target. Alerts are saved in this browser and are not emailed or sent as push notifications.",
+      "Create a target for the selected route, dates, trip type, cabin, and airline filter. SmartFare shows the cheapest fare right now from the matching results and an in-app indicator when it reaches your target. Alerts are saved in this browser and are not emailed or sent as push notifications.",
   },
   {
     id: "fare-lock",
@@ -35,7 +35,7 @@ const FAQ_ITEMS = [
     category: "Search & booking",
     question: "How do I refine a flight search?",
     answer:
-      "Choose your airports and travel dates, then set cabin, airline, stops, and departure-time preferences before searching. Popular routes and fare modes can also prefill search options.",
+      "Choose your airports and travel dates, then set passengers, cabin, airline, stops, and departure-time preferences before searching. Days before departure is derived from your local calendar date. Popular routes and fare modes can also prefill search options.",
   },
   {
     id: "booking-receipt",

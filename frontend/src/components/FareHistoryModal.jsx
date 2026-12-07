@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CheckCircle2, TrendingDown, TrendingUp, X } from "lucide-react";
-
-function formatRupees(amount) {
-  return `₹${Math.round(Number(amount)).toLocaleString("en-IN")}`;
-}
+import { formatINR } from "../fare/fareEngine.js";
 
 function FareTrendTooltip({ active, payload }) {
   if (!active || !Array.isArray(payload) || payload.length === 0) return null;
@@ -15,7 +12,7 @@ function FareTrendTooltip({ active, payload }) {
     <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg">
       <p className="font-extrabold text-slate-900">{point.label}</p>
       <p className="mt-1 text-sky-700">{point.travelDate}</p>
-      <p className="mt-1 font-black text-slate-900">{formatRupees(point.fare)}</p>
+      <p className="mt-1 font-black text-slate-900">{formatINR(point.fare)}</p>
     </div>
   );
 }
@@ -28,6 +25,8 @@ export default function FareHistoryModal({
   destination,
   airline,
   tripType,
+  departureDate,
+  returnDate,
   cabin,
   fareType,
   currentFare,
@@ -86,7 +85,8 @@ export default function FareHistoryModal({
               Fare History & Price Trend
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              {route} · {airline === "ALL" ? "All airlines" : airline || "Default airline"} · {tripLabel} · {cabin || "Economy"} · {fareType || "Regular"}
+              {route} · {airline === "ALL" ? "All airlines" : airline || "Default airline"} · {tripLabel} · Depart {departureDate || "—"}
+              {tripType === "round_trip" ? ` · Return ${returnDate || "—"}` : ""} · {cabin || "Economy"} · {fareType || "Regular"}
             </p>
           </div>
           <button
@@ -113,15 +113,16 @@ export default function FareHistoryModal({
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Trend low</p>
-                <p className="mt-1 text-xl font-black text-slate-900">{formatRupees(minimumFare)}</p>
+                <p className="mt-1 text-xl font-black text-slate-900">{formatINR(minimumFare)}</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Trend average</p>
-                <p className="mt-1 text-xl font-black text-slate-900">{formatRupees(averageFare)}</p>
+                <p className="mt-1 text-xl font-black text-slate-900">{formatINR(averageFare)}</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Current fare</p>
-                <p className="mt-1 text-xl font-black text-slate-900">{formatRupees(safeCurrentFare)}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Cheapest fare right now</p>
+                <p className="mt-1 text-xl font-black text-slate-900">{formatINR(safeCurrentFare)}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-500">Per adult</p>
               </div>
             </div>
 
@@ -159,7 +160,7 @@ export default function FareHistoryModal({
                   <YAxis
                     width={76}
                     tick={{ fontSize: 11 }}
-                    tickFormatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
+                    tickFormatter={formatINR}
                   />
                   <Tooltip content={<FareTrendTooltip />} />
                   {averageFare !== null && (

@@ -35,6 +35,7 @@ import {
 } from "recharts";
 import { apiRequest, downloadBookingPdf } from "./api";
 import { formatINR, getDaysUntilDeparture, getTripPricing } from "./fare/fareEngine.js";
+import AirlineLogo from "./components/media/AirlineLogo.jsx";
 
 const CITY_NAME_BY_IATA = Object.freeze(
   Object.fromEntries(INDIAN_AIRPORTS.map(({ iata, city }) => [iata, city])),
@@ -202,51 +203,6 @@ function formatDateWeekday(value) {
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-GB", { weekday: "long" });
-}
-function AirlineLogo({ airline, flightCode, logoUrl, size = "default" }) {
-  const flightPrefix = String(flightCode || "").match(/^([A-Z0-9]{2})-/i)?.[1]?.toUpperCase();
-  const normalizedAirline = String(airline || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const airlinePrefix = normalizedAirline.includes("airindiaexpress")
-    ? "IX"
-    : normalizedAirline.includes("airindia")
-      ? "AI"
-      : normalizedAirline.includes("indigo")
-        ? "6E"
-        : normalizedAirline.includes("vistara")
-          ? "UK"
-          : normalizedAirline.includes("spicejet")
-            ? "SG"
-            : normalizedAirline.includes("airasia")
-              ? "I5"
-              : normalizedAirline.includes("gofirst")
-                ? "G8"
-                : normalizedAirline.includes("akasa")
-                  ? "QP"
-                  : "";
-  const prefix =
-    airlinePrefix || flightPrefix || normalizedAirline.slice(0, 2).toUpperCase() || "SF";
-  const meta = AIRLINE_META[prefix];
-  const dimensions = size === "large" ? "h-11 w-11" : size === "small" ? "h-9 w-9" : "h-10 w-10";
-  const name = String(airline || meta?.name || "Flight").replace(/_/g, " ");
-
-  return (
-    <div
-      role="img"
-      aria-label={`${name} logo`}
-      className={`relative ${dimensions} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/40 text-xs font-black text-white shadow-xs`}
-      style={{ backgroundColor: meta?.accent || "#334155" }}
-    >
-      <span>{prefix}</span>
-      {logoUrl && (
-        <img
-          src={logoUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full rounded-full bg-white object-contain p-1"
-          onError={(event) => event.currentTarget.remove()}
-        />
-      )}
-    </div>
-  );
 }
 const DESTINATION_MEDIA = {
   GOI: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=800&q=75",
@@ -2162,10 +2118,10 @@ function SmartFareInnerApp() {
       : []),
   ];
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900">
+    <div className="min-h-screen flex flex-col">
       {/* Classic Light Topbar + Minimal Aviation Hero */}
       <header className="sf-header bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="sf-header-inner sf-container py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="sf-header-inner page-container py-3 flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={() => { setActiveTab("search"); setIsMobileNavOpen(false); }} className="sf-brand flex items-center gap-2.5 cursor-pointer">
             <div className="sf-brand-mark bg-gradient-to-br from-sky-600 to-blue-700 text-white p-2 rounded-xl shadow-xs">
               <Plane className="w-5 h-5" />
@@ -2249,7 +2205,7 @@ function SmartFareInnerApp() {
         </div>
         {activeTab === "search" && hasSearched && (
           <div className="sf-modify-bar">
-            <div className="sf-modify-inner sf-container">
+            <div className="sf-modify-inner page-container">
               <p>
                 <strong>{activeOrigin} → {activeDestination}</strong>
                 <span> · </span>
@@ -2273,7 +2229,7 @@ function SmartFareInnerApp() {
 
       {activeTab === "search" && !hasSearched && (
       <section className="hero-aviation sf-hero text-white pb-24 pt-9">
-        <div className="sf-container sf-hero-layout">
+        <div className="page-container sf-hero-layout">
           <div className="sf-hero-copy">
             <div className="sf-hero-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-3">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -2308,14 +2264,14 @@ function SmartFareInnerApp() {
       )}
       {pageHeaderContent && (
         <section className="hero-aviation sf-compact-header text-white">
-          <div className="sf-container">
+          <div className="page-container">
             <h1>{pageHeaderContent.title}</h1>
             <p>{pageHeaderContent.description}</p>
           </div>
         </section>
       )}
 
-      <main className={`sf-main sf-container flex-1 space-y-8 ${activeTab === "search" && !hasSearched ? "sf-home-main -mt-16" : ""} ${activeTab === "auth" ? "sf-auth-main" : ""}`}>
+      <main className={`sf-main page-container flex-1 space-y-8 ${activeTab === "search" && !hasSearched ? "sf-home-main -mt-16" : ""} ${activeTab === "auth" ? "sf-auth-main" : ""}`}>
         {smsAlert && (
           <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-slate-900 text-xs sm:text-sm space-y-2 shadow-xs">
             <div className="flex items-center justify-between gap-2 font-extrabold text-sky-900">
@@ -3268,7 +3224,7 @@ function SmartFareInnerApp() {
       {/* Sticky fare bar */}
       {activeTab === "search" && hasSearched && selectedOutboundFlight && (tripType !== "round_trip" || selectedReturnFlight) && (
       <div className="sf-sticky-bar fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur shadow-2xl" role="region" aria-label={`Current ${tripType === "round_trip" ? "round-trip" : "one-way"} fare`}>
-        <div className="sf-sticky-content sf-container py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="sf-sticky-content page-container py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="rounded-lg bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 text-xs font-extrabold">
               {tripType === "round_trip" ? "ROUND-TRIP COMBO" : "ONE-WAY FARE"}
@@ -3387,7 +3343,7 @@ function SmartFareInnerApp() {
       )}
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-5 mt-auto">
-        <div className="sf-container flex flex-wrap justify-between gap-2">
+        <div className="page-container flex flex-wrap justify-between gap-2">
           <span>SmartFare • ML model trained on 2022 flight dataset</span>
           <span>Disruption scores are illustrative/assumed • DGCA guidance is educational only</span>
         </div>

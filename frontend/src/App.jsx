@@ -15,7 +15,6 @@ import {
   Download,
   Scale,
   ArrowLeftRight,
-  Sparkles,
   Clock,
   Ticket,
   X,
@@ -36,6 +35,7 @@ import {
 import { apiRequest, downloadBookingPdf } from "./api";
 import { formatINR, getDaysUntilDeparture, getTripPricing } from "./fare/fareEngine.js";
 import AirlineLogo from "./components/media/AirlineLogo.jsx";
+import HeroBackground from "./components/media/HeroBackground.jsx";
 
 const CITY_NAME_BY_IATA = Object.freeze(
   Object.fromEntries(INDIAN_AIRPORTS.map(({ iata, city }) => [iata, city])),
@@ -1346,7 +1346,18 @@ function SmartFareInnerApp() {
   const [metaNotice, setMetaNotice] = useState("");
   const [activeTab, setActiveTab] = useState("search");
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
+  const [tabFocusIndex, setTabFocusIndex] = useState(0);
+  const headerInnerRef = useRef(null);
+  const navTabRefs = useRef([]);
   const [fareMode, setFareMode] = useState("regular");
+
+  useEffect(() => {
+    const updateScrollState = () => setIsHeaderScrolled(window.scrollY > 120);
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollState);
+  }, []);
 
   const [token, setToken] = useState(() => localStorage.getItem("smartfare_token") || "");
   const [user, setUser] = useState(() => {
@@ -1413,6 +1424,38 @@ function SmartFareInnerApp() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const resultsRef = useRef(null);
+
+  useEffect(() => {
+    const headerInner = headerInnerRef.current;
+    if (!headerInner) return undefined;
+    const updateHeaderHeight = () => {
+      document.documentElement.style.setProperty(
+        "--header-h",
+        `${Math.round(headerInner.getBoundingClientRect().height)}px`,
+      );
+    };
+    let settleTimer = window.setTimeout(updateHeaderHeight, 220);
+    const handleResize = () => {
+      updateHeaderHeight();
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(updateHeaderHeight, 220);
+    };
+    updateHeaderHeight();
+    window.addEventListener("resize", handleResize);
+    if (typeof ResizeObserver === "undefined") {
+      return () => {
+        window.clearTimeout(settleTimer);
+        window.removeEventListener("resize", handleResize);
+      };
+    }
+    const observer = new ResizeObserver(updateHeaderHeight);
+    observer.observe(headerInner);
+    return () => {
+      window.clearTimeout(settleTimer);
+      observer.disconnect();
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [isHeaderScrolled, activeTab, hasSearched]);
 
   const [selectedFlight, setSelectedFlight] = useState(null);
   const [fareType] = useState("Regular");
@@ -1568,8 +1611,11 @@ function SmartFareInnerApp() {
       window.requestAnimationFrame(() => {
         const results = resultsRef.current;
         if (!results) return;
-        const headerHeight = document.querySelector(".sf-header")?.getBoundingClientRect().height || 0;
-        const targetTop = window.scrollY + results.getBoundingClientRect().top - headerHeight - 16;
+        const headerHeight =
+          Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 0;
+        const modifyBarHeight = document.querySelector(".sf-modify-bar")?.getBoundingClientRect().height || 0;
+        const targetTop =
+          window.scrollY + results.getBoundingClientRect().top - headerHeight - modifyBarHeight - 16;
         window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
       });
     });
@@ -2076,9 +2122,6 @@ function SmartFareInnerApp() {
   const bookingBreakdown = isRoundTripBooking
     ? tripPricing.breakdown
     : selectedFlight?.fare_breakdown || selectedFlight?.breakdown || [];
-  const navCls = (t) =>
-    "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer " +
-    (activeTab === t ? "bg-sky-600 text-white shadow-sm" : "text-slate-700 hover:bg-slate-100");
   const pageHeaderContent = {
     dgca: {
       title: "DGCA Passenger Rights Assistant",
@@ -2117,25 +2160,144 @@ function SmartFareInnerApp() {
       ? [{ key: "arrivalWindow", label: `Arrival ≤ ${sidebarFilters.arrivalWindow}:00` }]
       : []),
   ];
+  const isHomeView = activeTab === "search" && !hasSearched;
+  const isCompactHeader = isHeaderScrolled || !isHomeView;
+  const activeNavIndex = {
+    search: 0,
+    trends: 1,
+    dgca: 3,
+    bookings: 4,
+  }[activeTab] ?? -1;
+  const navTabs = [
+    { label: "Flights", tab: "search", icon: Plane, action: () => setActiveTab("search") },
+    { label: "Fare Trends", tab: "trends", icon: TrendingUp, action: () => setActiveTab("trends") },
+    {
+      label: "Price Alerts",
+      tab: "alerts",
+      icon: BellRing,
+      action: () => setFareAlertsOpen(true),
+    },
+    { label: "DGCA Rights", tab: "dgca", icon: Scale, action: () => setActiveTab("dgca") },
+    {
+      label: `My Trips (${bookings.length})`,
+      tab: "bookings",
+      icon: Ticket,
+      action: () => setActiveTab("bookings"),
+    },
+  ];
+  const heroTitle = isHomeView
+    ? "Fly smarter. Book at the right time."
+    : activeTab === "search"
+      ? `${cityNameFor(activeOrigin)} to ${cityNameFor(activeDestination)} flights`
+      : pageHeaderContent.title;
+  const heroDescription = isHomeView
+    ? "Compare fares, see the trend, lock the price."
+    : activeTab === "search"
+      ? "Compare available fares and find the right flight for your journey."
+      : pageHeaderContent.description;
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Classic Light Topbar + Minimal Aviation Hero */}
-      <header className="sf-header bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="sf-header-inner page-container py-3 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => { setActiveTab("search"); setIsMobileNavOpen(false); }} className="sf-brand flex items-center gap-2.5 cursor-pointer">
-            <div className="sf-brand-mark bg-gradient-to-br from-sky-600 to-blue-700 text-white p-2 rounded-xl shadow-xs">
-              <Plane className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black tracking-tight text-slate-900">SmartFare</span>
-                <span className="sf-brand-chip text-xs font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                  INR • ML Fare
-                </span>
-              </div>
-              <p className="sf-brand-tagline text-xs text-slate-500">Flight Fare Intelligence & DGCA Assistant</p>
-            </div>
+      <header
+        className={`sf-header${isHomeView ? " is-home" : ""}${isCompactHeader ? " is-compact" : ""}`}
+      >
+        <div ref={headerInnerRef} className="sf-header-inner page-container">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("search");
+              setIsMobileNavOpen(false);
+            }}
+            className="sf-brand"
+            aria-label="SmartFare home"
+          >
+            <span className="sf-brand-mark">
+              <Plane className="h-5 w-5" />
+            </span>
+            <span className="sf-brand-copy">
+              <span className="sf-brand-wordmark">SmartFare</span>
+              <span className="sf-brand-tagline">Flight Fare Intelligence &amp; DGCA Assistant</span>
+            </span>
           </button>
+
+          <nav
+            id="sf-primary-navigation"
+            className={`sf-nav${isMobileNavOpen ? " is-open" : ""}`}
+            aria-label="Main navigation"
+            role="tablist"
+          >
+            {navTabs.map((item, index) => {
+              const Icon = item.icon;
+              const selected = index === activeNavIndex;
+              return (
+                <button
+                  key={item.tab}
+                  ref={(element) => {
+                    navTabRefs.current[index] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-current={selected ? "page" : undefined}
+                  aria-haspopup={item.tab === "alerts" ? "dialog" : undefined}
+                  tabIndex={index === tabFocusIndex ? 0 : -1}
+                  className={`sf-nav-tab${selected ? " is-active" : ""}`}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    const direction = event.key === "ArrowRight" ? 1 : -1;
+                    const nextIndex = (index + direction + navTabs.length) % navTabs.length;
+                    setTabFocusIndex(nextIndex);
+                    navTabRefs.current[nextIndex]?.focus();
+                  }}
+                  onClick={() => {
+                    setTabFocusIndex(index);
+                    item.action();
+                    setIsMobileNavOpen(false);
+                  }}
+                >
+                  <span className="sf-nav-tab-icon">
+                    <Icon size={20} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="sf-header-actions">
+            <span className="sf-currency-chip">INR</span>
+            {user ? (
+              <button
+                type="button"
+                className="sf-account-button btn-grad"
+                onClick={() => {
+                  handleLogout();
+                  setIsMobileNavOpen(false);
+                }}
+                aria-label={`Log out ${user.name.split(" ")[0]}`}
+                title="Log out"
+              >
+                <span className="sf-account-avatar" aria-hidden="true">
+                  {user.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span>{user.name.split(" ")[0]}</span>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sf-account-button btn-grad"
+                onClick={() => {
+                  setActiveTab("auth");
+                  setIsMobileNavOpen(false);
+                }}
+                aria-label="Login or Create Account"
+              >
+                <span className="sf-account-full-label">Login or Create Account</span>
+                <span className="sf-account-short-label">Log in</span>
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
@@ -2147,131 +2309,95 @@ function SmartFareInnerApp() {
           >
             {isMobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-
-          <nav
-            id="sf-primary-navigation"
-            className={`sf-nav flex flex-wrap items-center gap-1.5${isMobileNavOpen ? " is-open" : ""}`}
-            aria-label="Main navigation"
-          >
-            <button onClick={() => { setActiveTab("search"); setIsMobileNavOpen(false); }} className={navCls("search")}>
-              <Plane className="w-4 h-4" />
-              Flights
-            </button>
-            <button onClick={() => { setActiveTab("dgca"); setIsMobileNavOpen(false); }} className={navCls("dgca")}>
-              <Scale className="w-4 h-4" />
-              DGCA Rights
-            </button>
-            <button onClick={() => { setActiveTab("bookings"); setIsMobileNavOpen(false); }} className={navCls("bookings")}>
-              <Ticket className="w-4 h-4" />
-              <span className="sf-nav-desktop-label">My Trips ({bookings.length})</span>
-              <span className="sf-nav-mobile-label">My Trips</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setFareAlertsOpen(true); setIsMobileNavOpen(false); }}
-              aria-haspopup="dialog"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
-            >
-              <BellRing className="h-4 w-4" />
-              Price Alerts
-            </button>
-            <button
-              type="button"
-              onClick={() => { setActiveTab("trends"); setIsMobileNavOpen(false); }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
-            >
-              <TrendingUp className="h-4 w-4" />
-              Fare Trends
-            </button>
-
-            {user ? (
-              <button
-                onClick={() => { handleLogout(); setIsMobileNavOpen(false); }}
-                className="ml-1 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                {user.name.split(" ")[0]}
-              </button>
-            ) : (
-              <button
-                onClick={() => { setActiveTab("auth"); setIsMobileNavOpen(false); }}
-                className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
-              >
-                <LogIn className="w-4 h-4" />
-                Sign In
-              </button>
-            )}
-          </nav>
         </div>
-        {activeTab === "search" && hasSearched && (
-          <div className="sf-modify-bar">
-            <div className="sf-modify-inner page-container">
-              <p>
-                <strong>{activeOrigin} → {activeDestination}</strong>
-                <span> · </span>
-                {formatTileDate(departureDate)}{tripType === "round_trip" ? ` - ${formatTileDate(returnDate)}` : ""}
-                <span> · </span>
-                {passengers} Traveller{passengers === 1 ? "" : "s"}
-                <span> · </span>
-                {activeCabin}
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsSearchEditing((editing) => !editing)}
-                aria-expanded={isSearchEditing}
-              >
-                {isSearchEditing ? "Search" : "Edit"}
-              </button>
-            </div>
-          </div>
-        )}
       </header>
 
-      {activeTab === "search" && !hasSearched && (
-      <section className="hero-aviation sf-hero text-white pb-24 pt-9">
+      <section
+        className={`sf-hero${isHomeView ? " sf-hero--home" : activeTab === "search" ? " sf-hero--collapsed" : " sf-hero--page"}`}
+      >
+        <HeroBackground />
         <div className="page-container sf-hero-layout">
           <div className="sf-hero-copy">
-            <div className="sf-hero-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              Trusted fare estimates · Clear fees · Flexible search
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight max-w-2xl">
-              Your next trip, planned with confidence.
-            </h1>
-            <p className="text-sm text-slate-200 mt-1.5 max-w-xl">
-              Compare route options, understand the fare, and keep your travel plans in one place.
-            </p>
-          </div>
-          <div className="sf-hero-route-card" aria-hidden="true">
-            <div className="sf-route-endpoint">
-              <span className="sf-route-label">FROM</span>
-              <strong>{cityNameFor(activeOrigin)}</strong>
-              <span className="sf-route-iata">{activeOrigin}</span>
-            </div>
-            <div className="sf-hero-flight-path">
-              <span className="sf-hero-flight-line" />
-              <Plane className="sf-hero-plane h-5 w-5" />
-            </div>
-            <div className="sf-route-endpoint">
-              <span className="sf-route-label">TO</span>
-              <strong>{cityNameFor(activeDestination)}</strong>
-              <span className="sf-route-iata">{activeDestination}</span>
-            </div>
-            <span className="sf-route-caption">Round trip fares updated as you plan</span>
+            <h1>{heroTitle}</h1>
+            <p>{heroDescription}</p>
+            {isHomeView && (
+              <ul className="sf-hero-benefits" aria-label="SmartFare features">
+                <li><TrendingUp aria-hidden="true" />Fare prediction</li>
+                <li><Clock aria-hidden="true" />15-min price lock</li>
+                <li><ShieldAlert aria-hidden="true" />DGCA rights guide</li>
+              </ul>
+            )}
           </div>
         </div>
       </section>
-      )}
-      {pageHeaderContent && (
-        <section className="hero-aviation sf-compact-header text-white">
-          <div className="page-container">
-            <h1>{pageHeaderContent.title}</h1>
-            <p>{pageHeaderContent.description}</p>
+
+      <div className="page-container sf-tab-card-shell">
+        <div className="card sf-tab-card">
+          <div className="sf-tab-list" role="tablist" aria-label="SmartFare sections">
+            {navTabs.map((item, index) => {
+              const Icon = item.icon;
+              const selected = index === activeNavIndex;
+              return (
+                <button
+                  key={item.tab}
+                  ref={(element) => {
+                    navTabRefs.current[index + navTabs.length] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-current={selected ? "page" : undefined}
+                  aria-haspopup={item.tab === "alerts" ? "dialog" : undefined}
+                  tabIndex={index === tabFocusIndex ? 0 : -1}
+                  className={`sf-tab-button${selected ? " is-active" : ""}`}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    const direction = event.key === "ArrowRight" ? 1 : -1;
+                    const nextIndex = (index + direction + navTabs.length) % navTabs.length;
+                    setTabFocusIndex(nextIndex);
+                    navTabRefs.current[nextIndex + navTabs.length]?.focus();
+                  }}
+                  onClick={() => {
+                    setTabFocusIndex(index);
+                    item.action();
+                  }}
+                >
+                  <span className="sf-tab-icon">
+                    <Icon size={32} strokeWidth={1.9} aria-hidden="true" />
+                  </span>
+                  <span className="sf-tab-label">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
-        </section>
+        </div>
+      </div>
+
+      {activeTab === "search" && hasSearched && (
+        <div className="sf-modify-bar">
+          <div className="sf-modify-inner page-container">
+            <p>
+              <strong>{activeOrigin} → {activeDestination}</strong>
+              <span> · </span>
+              {formatTileDate(departureDate)}{tripType === "round_trip" ? ` - ${formatTileDate(returnDate)}` : ""}
+              <span> · </span>
+              {passengers} Traveller{passengers === 1 ? "" : "s"}
+              <span> · </span>
+              {activeCabin}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsSearchEditing((editing) => !editing)}
+              aria-expanded={isSearchEditing}
+            >
+              {isSearchEditing ? "Search" : "Edit"}
+            </button>
+          </div>
+        </div>
       )}
 
-      <main className={`sf-main page-container flex-1 space-y-8 ${activeTab === "search" && !hasSearched ? "sf-home-main -mt-16" : ""} ${activeTab === "auth" ? "sf-auth-main" : ""}`}>
+      <main className={`sf-main page-container flex-1 space-y-8 ${isHomeView ? "sf-home-main" : ""} ${activeTab === "auth" ? "sf-auth-main" : ""}`}>
         {smsAlert && (
           <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-slate-900 text-xs sm:text-sm space-y-2 shadow-xs">
             <div className="flex items-center justify-between gap-2 font-extrabold text-sky-900">

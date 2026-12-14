@@ -3466,7 +3466,7 @@ html {
 .sf-search-tile-group {
   position: relative;
   display: grid;
-  grid-template-columns: 26% 26% 14% 14% 20%;
+  grid-template-columns: 24% 24% 15.5% 15.5% 21%;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -3571,7 +3571,7 @@ html {
 
 .sf-airport-city {
   color: var(--ink);
-  font-size: 36px;
+  font-size: clamp(32px, 2.8vw, 36px);
   font-weight: 900;
   line-height: 1.08;
   overflow-wrap: anywhere;
@@ -3600,7 +3600,7 @@ html {
   position: absolute;
   z-index: 5;
   top: 50%;
-  left: 26%;
+  left: 24%;
   display: grid;
   width: 40px;
   height: 40px;
@@ -3642,21 +3642,22 @@ html {
 .sf-date-value {
   display: flex;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
-  gap: 5px;
+  gap: 4px;
 }
 
 .sf-date-display .sf-tile-value {
   color: var(--ink);
-  font-size: 36px;
+  font-size: clamp(26px, 2.5vw, 36px);
   font-weight: 900;
   line-height: 1.08;
+  white-space: nowrap;
 }
 
 .sf-date-year {
   color: var(--muted);
-  font-size: 16px;
+  font-size: clamp(14px, 1.25vw, 16px);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -3699,10 +3700,6 @@ html {
   color: var(--primary);
 }
 
-.sf-return-tile:not(.is-one-way) {
-  padding-right: 36px;
-}
-
 .sf-search-form .sf-date-input {
   z-index: 2;
 }
@@ -3717,7 +3714,7 @@ html {
 
 .sf-traveller-value {
   color: var(--ink);
-  font-size: 36px;
+  font-size: clamp(29px, 2.8vw, 36px);
   font-weight: 900;
   line-height: 1.05;
   white-space: normal;
@@ -4154,7 +4151,7 @@ html {
   }
 
   .sf-return-tile:not(.is-one-way) {
-    padding-right: 30px;
+    padding-right: 10px;
   }
 }
 

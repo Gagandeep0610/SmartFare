@@ -330,7 +330,7 @@ export default function AirportCombobox({
       >
         {selectedAirport ? (
           <div className="min-w-0">
-            <div className="sf-airport-city truncate">
+            <div className="sf-airport-city">
               {selectedAirport.city}
             </div>
             <div className="sf-airport-meta truncate">
@@ -338,7 +338,7 @@ export default function AirportCombobox({
             </div>
           </div>
         ) : (
-          <div className="sf-airport-city text-slate-400 truncate">
+          <div className="sf-airport-city text-slate-400">
             {placeholder}
           </div>
         )}

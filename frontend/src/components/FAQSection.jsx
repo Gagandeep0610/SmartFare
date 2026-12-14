@@ -55,10 +55,12 @@ const FAQ_ITEMS = [
 
 const TOPICS = ["All topics", "Fares & pricing", "Search & booking", "Travel & rights"];
 
-export default function FAQSection() {
+export default function FAQSection({
+  openQuestionId = "fare-estimates",
+  onOpenQuestionChange = () => {},
+}) {
   const [query, setQuery] = useState("");
   const [activeTopic, setActiveTopic] = useState("All topics");
-  const [openQuestion, setOpenQuestion] = useState("fare-estimates");
 
   const visibleItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -118,7 +120,7 @@ export default function FAQSection() {
       ) : (
         <div className="sf-faq-list">
           {visibleItems.map((item) => {
-            const isOpen = openQuestion === item.id;
+            const isOpen = openQuestionId === item.id;
             const answerId = `faq-answer-${item.id}`;
             return (
               <article className={`sf-faq-item${isOpen ? " is-open" : ""}`} key={item.id}>
@@ -127,7 +129,7 @@ export default function FAQSection() {
                   className="sf-faq-question"
                   aria-expanded={isOpen}
                   aria-controls={answerId}
-                  onClick={() => setOpenQuestion(isOpen ? "" : item.id)}
+                  onClick={() => onOpenQuestionChange(isOpen ? "" : item.id)}
                 >
                   <span>
                     <span className="sf-faq-category">{item.category}</span>

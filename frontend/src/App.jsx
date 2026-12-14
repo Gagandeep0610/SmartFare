@@ -22,6 +22,9 @@ import {
   Tag,
   BellRing,
   Menu,
+  ChevronDown,
+  History,
+  LoaderCircle,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -199,10 +202,30 @@ function formatTileDate(value) {
   if (Number.isNaN(date.getTime())) return value;
   return `${date.getDate()} ${date.toLocaleDateString("en-GB", { month: "short" })}'${String(date.getFullYear()).slice(-2)}`;
 }
+function formatTileDateParts(value) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return { date: value, year: "" };
+  return {
+    date: `${date.getDate()} ${date.toLocaleDateString("en-GB", { month: "short" })}`,
+    year: `'${String(date.getFullYear()).slice(-2)}`,
+  };
+}
 function formatDateWeekday(value) {
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-GB", { weekday: "long" });
+}
+
+function SearchTile({ label, className = "", showChevron = false, children }) {
+  return (
+    <div className={`sf-search-tile ${className}`}>
+      <span className="sf-tile-heading">
+        <span className="sf-tile-label">{label}</span>
+        {showChevron && <ChevronDown className="sf-tile-chevron" aria-hidden="true" />}
+      </span>
+      {children}
+    </div>
+  );
 }
 const DESTINATION_MEDIA = {
   GOI: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=800&q=75",
@@ -1351,6 +1374,9 @@ function SmartFareInnerApp() {
   const headerInnerRef = useRef(null);
   const navTabRefs = useRef([]);
   const [fareMode, setFareMode] = useState("regular");
+  const [isSwapRotated, setIsSwapRotated] = useState(false);
+  const [faqOpenQuestion, setFaqOpenQuestion] = useState("fare-estimates");
+  const [faqResetKey, setFaqResetKey] = useState(0);
 
   useEffect(() => {
     const updateScrollState = () => setIsHeaderScrolled(window.scrollY > 120);
@@ -1630,10 +1656,18 @@ function SmartFareInnerApp() {
     const requestId = ++searchRequestId.current;
     setSearchError("");
     setHasSearched(true);
-    setIsSearchEditing(false);
     scrollToSearchResults();
+    if (!requestOrigin.trim() || !requestDestination.trim()) {
+      setSearchError("Choose both origin and destination airports.");
+      setIsSearchEditing(true);
+      setFlights([]);
+      setTrajectory([]);
+      setSearching(false);
+      return;
+    }
     if (normalizeAirportCode(requestOrigin) === normalizeAirportCode(requestDestination)) {
       setSearchError("Origin and destination airport cannot be the same.");
+      setIsSearchEditing(true);
       setHasSearched(true);
       setFlights([]);
       setTrajectory([]);
@@ -1642,6 +1676,7 @@ function SmartFareInnerApp() {
     }
     if (requestDepartureDate < localTodayIso() || requestDaysLeft > 60) {
       setSearchError("Choose a departure date within the next 60 days.");
+      setIsSearchEditing(true);
       setHasSearched(true);
       setFlights([]);
       setTrajectory([]);
@@ -1649,6 +1684,7 @@ function SmartFareInnerApp() {
       return;
     }
 
+    setIsSearchEditing(false);
     setSearching(true);
     setFlights([]);
     setTrajectory([]);
@@ -1809,6 +1845,17 @@ function SmartFareInnerApp() {
   const outboundAirline =
     searchForm?.airline_filter && searchForm.airline_filter !== "ALL" ? searchForm.airline_filter : "6E";
   const passengers = Math.max(1, Number(adults || 0) + Number(childrenPax || 0) + Number(infantsPax || 0));
+  const searchValidationMessage = (() => {
+    if (!origin || !destination) return "Choose both origin and destination airports.";
+    if (normalizeAirportCode(origin) === normalizeAirportCode(destination)) {
+      return "Origin and destination airport cannot be the same.";
+    }
+    if (!departureDate || departureDate < localTodayIso() || getDaysUntilDeparture(departureDate) > 60) {
+      return "Choose a departure date within the next 60 days.";
+    }
+    return "";
+  })();
+  const isSearchFormVisible = !hasSearched || isSearchEditing || searching;
 
   const fareValidationError = (() => {
     const oNorm = activeOrigin.trim().toUpperCase();
@@ -2391,7 +2438,7 @@ function SmartFareInnerApp() {
               onClick={() => setIsSearchEditing((editing) => !editing)}
               aria-expanded={isSearchEditing}
             >
-              {isSearchEditing ? "Search" : "Edit"}
+              {isSearchEditing ? "Close" : "Edit"}
             </button>
           </div>
         </div>
@@ -2429,15 +2476,14 @@ function SmartFareInnerApp() {
 
         {activeTab === "search" && (
           <>
-            {/* Classic Search Widget with Fare Mode Pills */}
-            {(!hasSearched || isSearchEditing) && (
+            {isSearchFormVisible && (
             <form
               id="search-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 runSearch();
               }}
-              className="sf-search-form bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
+              className={`sf-search-form card${hasSearched && !searching ? " is-compact" : ""}`}
             >
               <div className="sf-form-heading sf-search-topline">
                 <div className="sf-trip-toggle" role="group" aria-label="Trip type">
@@ -2461,135 +2507,159 @@ function SmartFareInnerApp() {
                     Round Trip
                   </button>
                 </div>
-                <span className="sf-fare-engine-status">
-                  <span className="sf-status-dot" />
-                  Live fare estimate
-                </span>
+                <div className="sf-card-caption">
+                  <span className="sf-fare-engine-status">
+                    <span className="sf-status-dot" />
+                    Live fare estimate
+                  </span>
+                  <span>Domestic flights across India</span>
+                </div>
               </div>
               <div className="sf-search-tiles">
-                <div className="sf-search-tile sf-airport-tile sf-from-tile">
-                  <span className="sf-tile-label">FROM</span>
-                  <AirportCombobox
-                    label="FROM"
-                    value={origin}
-                    blockedIata={destination}
-                    onChange={(code) => {
-                      setOrigin(code);
-                      setSearchForm((previous) => ({ ...previous, source_city: cityNameFor(code) }));
-                    }}
-                    onSelectComplete={() => setAutoOpenTo(true)}
-                    onFocusNext={() => setAutoOpenTo(true)}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOrigin(destination);
-                    setDestination(origin);
-                    setSearchForm((previous) => ({
-                      ...previous,
-                      source_city: previous.destination_city,
-                      destination_city: previous.source_city,
-                    }));
-                  }}
-                  title="Swap origin and destination"
-                  aria-label="Swap origin and destination"
-                  className="sf-swap-button"
-                >
-                  <ArrowLeftRight className="h-4 w-4" />
-                </button>
-                <div className="sf-search-tile sf-airport-tile sf-to-tile">
-                  <span className="sf-tile-label">TO</span>
-                  <AirportCombobox
-                    label="TO"
-                    value={destination}
-                    blockedIata={origin}
-                    autoOpen={autoOpenTo}
-                    onChange={(code) => {
-                      setDestination(code);
-                      setSearchForm((previous) => ({ ...previous, destination_city: cityNameFor(code) }));
-                      setAutoOpenTo(false);
-                    }}
-                    onSelectComplete={() => setAutoOpenTo(false)}
-                  />
-                </div>
+                <div className="sf-search-tile-group">
+                  <div className="sf-route-tile-group">
+                    <SearchTile label="FROM" className="sf-airport-tile sf-from-tile">
+                      <AirportCombobox
+                        label="FROM"
+                        value={origin}
+                        blockedIata={destination}
+                        onChange={(code) => {
+                          setOrigin(code);
+                          setSearchForm((previous) => ({ ...previous, source_city: cityNameFor(code) }));
+                        }}
+                        onSelectComplete={() => setAutoOpenTo(true)}
+                        onFocusNext={() => setAutoOpenTo(true)}
+                      />
+                    </SearchTile>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrigin(destination);
+                        setDestination(origin);
+                        setSearchForm((previous) => ({
+                          ...previous,
+                          source_city: previous.destination_city,
+                          destination_city: previous.source_city,
+                        }));
+                        setIsSwapRotated((rotated) => !rotated);
+                      }}
+                      title="Swap origin and destination"
+                      aria-label="Swap origin and destination"
+                      className={`sf-swap-button${isSwapRotated ? " is-rotated" : ""}`}
+                    >
+                      <ArrowLeftRight className="h-4 w-4" />
+                    </button>
+                    <SearchTile label="TO" className="sf-airport-tile sf-to-tile">
+                      <AirportCombobox
+                        label="TO"
+                        value={destination}
+                        blockedIata={origin}
+                        autoOpen={autoOpenTo}
+                        onChange={(code) => {
+                          setDestination(code);
+                          setSearchForm((previous) => ({ ...previous, destination_city: cityNameFor(code) }));
+                          setAutoOpenTo(false);
+                        }}
+                        onSelectComplete={() => setAutoOpenTo(false)}
+                      />
+                    </SearchTile>
+                  </div>
 
-                <div className="sf-search-tile sf-departure-tile">
-                  <span className="sf-tile-label">DEPARTURE</span>
-                  <button
-                    type="button"
-                    className="sf-date-display"
-                    aria-label={`Departure date: ${formatTileDate(departureDate)}`}
-                    onClick={() => {
-                      const input = departureInputRef.current;
-                      if (typeof input?.showPicker === "function") input.showPicker();
-                      else input?.click();
-                    }}
-                  >
-                    <span className="sf-tile-value">{formatTileDate(departureDate)}</span>
-                    <span className="sf-tile-meta">{formatDateWeekday(departureDate)}</span>
-                  </button>
-                  <input
-                    ref={departureInputRef}
-                    type="date"
-                    min={localTodayIso()}
-                    max={addDaysIso(60)}
-                    value={departureDate}
-                    tabIndex={supportsNativeDatePicker ? -1 : undefined}
-                    aria-label="Departure date"
-                    onChange={(event) => {
-                      const date = event.target.value || localTodayIso();
-                      selectDatePair(date, returnDate < date ? date : returnDate);
-                    }}
-                    className={`sf-date-input ${supportsNativeDatePicker ? "is-hidden-picker" : "is-overlay"}`}
-                  />
-                </div>
-
-                <div className={`sf-search-tile sf-return-tile ${tripType !== "round_trip" ? "is-one-way" : ""}`}>
-                  <span className="sf-tile-label">RETURN</span>
-                  {tripType === "round_trip" ? (
-                    <>
+                  <SearchTile label="DEPARTURE" className="sf-departure-tile" showChevron>
+                    <div className="sf-date-control">
                       <button
                         type="button"
                         className="sf-date-display"
-                        aria-label={`Return date: ${formatTileDate(returnDate)}`}
+                        aria-label={`Departure date: ${formatTileDate(departureDate)}`}
                         onClick={() => {
-                          const input = returnInputRef.current;
+                          const input = departureInputRef.current;
                           if (typeof input?.showPicker === "function") input.showPicker();
                           else input?.click();
                         }}
                       >
-                        <span className="sf-tile-value">{formatTileDate(returnDate)}</span>
-                        <span className="sf-tile-meta">{formatDateWeekday(returnDate)}</span>
+                        <span className="sf-date-value">
+                          <span className="sf-tile-value">{formatTileDateParts(departureDate).date}</span>
+                          <span className="sf-date-year">{formatTileDateParts(departureDate).year}</span>
+                        </span>
+                        <span className="sf-tile-meta">{formatDateWeekday(departureDate)}</span>
                       </button>
                       <input
-                        ref={returnInputRef}
+                        ref={departureInputRef}
                         type="date"
-                        min={departureDate}
+                        min={localTodayIso()}
                         max={addDaysIso(60)}
-                        value={returnDate}
+                        value={departureDate}
                         tabIndex={supportsNativeDatePicker ? -1 : undefined}
-                        aria-label="Return date"
-                        onChange={(event) => selectDatePair(departureDate, event.target.value)}
+                        aria-label="Departure date"
+                        onChange={(event) => {
+                          const date = event.target.value || localTodayIso();
+                          selectDatePair(date, returnDate < date ? date : returnDate);
+                        }}
                         className={`sf-date-input ${supportsNativeDatePicker ? "is-hidden-picker" : "is-overlay"}`}
                       />
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="sf-date-display"
-                      onClick={() => {
-                        setTripType("round_trip");
-                        if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
-                      }}
-                    >
-                      <span className="sf-date-placeholder">Tap to add return</span>
-                    </button>
-                  )}
-                </div>
+                    </div>
+                  </SearchTile>
 
-                <div className="sf-search-tile sf-traveller-tile">
-                  <span className="sf-tile-label">TRAVELLERS &amp; CLASS</span>
+                  <SearchTile
+                    label="RETURN"
+                    className={`sf-return-tile ${tripType !== "round_trip" ? "is-one-way" : ""}`}
+                    showChevron
+                  >
+                    {tripType === "round_trip" ? (
+                      <>
+                        <button
+                          type="button"
+                          className="sf-return-clear"
+                          aria-label="Switch to one way"
+                          onClick={() => setTripType("one_way")}
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <div className="sf-date-control">
+                          <button
+                            type="button"
+                            className="sf-date-display"
+                            aria-label={`Return date: ${formatTileDate(returnDate)}`}
+                            onClick={() => {
+                              const input = returnInputRef.current;
+                              if (typeof input?.showPicker === "function") input.showPicker();
+                              else input?.click();
+                            }}
+                          >
+                            <span className="sf-date-value">
+                              <span className="sf-tile-value">{formatTileDateParts(returnDate).date}</span>
+                              <span className="sf-date-year">{formatTileDateParts(returnDate).year}</span>
+                            </span>
+                            <span className="sf-tile-meta">{formatDateWeekday(returnDate)}</span>
+                          </button>
+                          <input
+                            ref={returnInputRef}
+                            type="date"
+                            min={departureDate}
+                            max={addDaysIso(60)}
+                            value={returnDate}
+                            tabIndex={supportsNativeDatePicker ? -1 : undefined}
+                            aria-label="Return date"
+                            onChange={(event) => selectDatePair(departureDate, event.target.value)}
+                            className={`sf-date-input ${supportsNativeDatePicker ? "is-hidden-picker" : "is-overlay"}`}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sf-date-display sf-date-placeholder"
+                        onClick={() => {
+                          setTripType("round_trip");
+                          if (returnDate <= departureDate) setReturnDate(addDaysIso(computedDaysLeft + 4));
+                        }}
+                      >
+                        Tap to add return
+                      </button>
+                    )}
+                  </SearchTile>
+
+                  <SearchTile label="TRAVELLERS & CLASS" className="sf-traveller-tile" showChevron>
                   <div className="sf-traveller-selector" ref={travellerPopoverRef}>
                     <button
                       type="button"
@@ -2660,84 +2730,129 @@ function SmartFareInnerApp() {
                       </div>
                     )}
                   </div>
+                  </SearchTile>
                 </div>
               </div>
 
-              <div className="sf-search-preferences">
-                <div className="sf-quick-picks" role="group" aria-label="Fare and flight preferences">
-                  {FARE_MODES.filter((mode) => mode.id !== "early").map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      aria-pressed={fareMode === mode.id}
-                      onClick={() => applyFareMode(mode)}
-                      className="sf-quick-pick"
-                    >
-                      {mode.id === "regular" ? "Regular" : mode.id === "nonstop" ? "Non-stop only" : "Business"}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className="sf-more-options-toggle"
-                  aria-expanded={moreOptionsOpen}
-                  aria-controls="more-search-options"
-                  onClick={() => setMoreOptionsOpen((open) => !open)}
-                >
-                  More options <span aria-hidden="true">{moreOptionsOpen ? "−" : "+"}</span>
-                </button>
-                {moreOptionsOpen && (
-                  <div className="sf-more-options" id="more-search-options">
-                    <label>
-                      <span>Departure time</span>
-                      <select
-                        value={searchForm.departure_time}
-                        onChange={(event) => setSearchForm((previous) => ({ ...previous, departure_time: event.target.value }))}
+              {!hasSearched && (
+                <>
+                  <div className="sf-search-preferences">
+                    <div className="sf-fare-select-row">
+                      <span className="sf-fare-select-label">Select a special fare</span>
+                      <div className="sf-quick-picks" role="group" aria-label="Fare and flight preferences">
+                        {FARE_MODES.filter((mode) => mode.id !== "early").map((mode) => {
+                          const title = mode.id === "regular" ? "Regular" : mode.id === "nonstop" ? "Non-stop" : "Business";
+                          const description =
+                            mode.id === "regular"
+                              ? "Standard fares"
+                              : mode.id === "nonstop"
+                                ? "Direct flights only"
+                                : "Priority comfort cabin";
+                          return (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              aria-pressed={fareMode === mode.id}
+                              onClick={() => applyFareMode(mode)}
+                              className="sf-quick-pick"
+                            >
+                              <span>{title}</span>
+                              <small>{description}</small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        className="sf-more-options-toggle"
+                        aria-expanded={moreOptionsOpen}
+                        aria-controls="more-search-options"
+                        onClick={() => setMoreOptionsOpen((open) => !open)}
                       >
-                        {opts.departure_times.map((time) => (
-                          <option key={time} value={time}>{time.replace("_", " ")}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Airline</span>
-                      <select
-                        value={searchForm.airline_filter}
-                        onChange={(event) => setSearchForm((previous) => ({ ...previous, airline_filter: event.target.value }))}
-                      >
-                        <option value="ALL">All Airlines</option>
-                        {opts.airlines.map((airline) => (
-                          <option key={airline} value={airline}>{airline.replace("_", " ")}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Stops</span>
-                      <select
-                        value={searchForm.max_stops}
-                        onChange={(event) => setSearchForm((previous) => ({ ...previous, max_stops: event.target.value }))}
-                      >
-                        <option value="">Any Stops</option>
-                        <option value="0">Non-stop</option>
-                        <option value="1">Up to 1 Stop</option>
-                      </select>
-                    </label>
+                        More options
+                        <ChevronDown className={moreOptionsOpen ? "is-open" : ""} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {moreOptionsOpen && (
+                      <div className="sf-more-options" id="more-search-options">
+                        <label>
+                          <span>Departure time</span>
+                          <select
+                            value={searchForm.departure_time}
+                            onChange={(event) => setSearchForm((previous) => ({ ...previous, departure_time: event.target.value }))}
+                          >
+                            {opts.departure_times.map((time) => (
+                              <option key={time} value={time}>{time.replace("_", " ")}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>Airline</span>
+                          <select
+                            value={searchForm.airline_filter}
+                            onChange={(event) => setSearchForm((previous) => ({ ...previous, airline_filter: event.target.value }))}
+                          >
+                            <option value="ALL">All Airlines</option>
+                            {opts.airlines.map((airline) => (
+                              <option key={airline} value={airline}>{airline.replace("_", " ")}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>Stops</span>
+                          <select
+                            value={searchForm.max_stops}
+                            onChange={(event) => setSearchForm((previous) => ({ ...previous, max_stops: event.target.value }))}
+                          >
+                            <option value="">Any Stops</option>
+                            <option value="0">Non-stop</option>
+                            <option value="1">Up to 1 Stop</option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <button
-                type="submit"
-                disabled={searching}
-                className="sf-primary-action sf-search-submit inline-flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-extrabold rounded-2xl cursor-pointer"
-              >
-                <Plane className={searching ? "w-4 h-4 animate-bounce" : "w-4 h-4"} />
-                {searching ? "Fetching your flights..." : "SEARCH FLIGHTS"}
-              </button>
+                  <div className="sf-quick-action-strip">
+                    <span className="sf-quick-action-icon"><BellRing aria-hidden="true" /></span>
+                    <div className="sf-quick-action-copy">
+                      <strong>Fare dropping? Get alerted</strong>
+                      <span>Set a target fare for this route and we will watch it.</span>
+                    </div>
+                    <div className="sf-quick-action-buttons">
+                      <button type="button" onClick={() => setFareAlertsOpen(true)}>
+                        <BellRing aria-hidden="true" />
+                        Set fare alert
+                      </button>
+                      <button type="button" onClick={() => setActiveTab("trends")}>
+                        <History aria-hidden="true" />
+                        Fare history
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="sf-search-actions">
+                {(searchValidationMessage || searchError) && (
+                  <p className="sf-search-validation" role="alert">
+                    {searchValidationMessage || searchError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={searching || Boolean(searchValidationMessage)}
+                  aria-busy={searching}
+                  className="sf-primary-action sf-search-submit btn-grad inline-flex items-center gap-2 cursor-pointer"
+                >
+                  {searching ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Plane className="h-5 w-5" aria-hidden="true" />}
+                  {searching ? "SEARCHING" : "SEARCH FLIGHTS"}
+                </button>
+              </div>
             </form>
             )}
 
-            {searchError && (
+            {searchError && !isSearchFormVisible && (
               <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
                 {searchError}
               </div>
@@ -2746,6 +2861,46 @@ function SmartFareInnerApp() {
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900" role="status">
                 {metaNotice}
               </p>
+            )}
+
+            {!hasSearched && (
+              <section className="sf-explore-more" aria-labelledby="sf-explore-title">
+                <h2 id="sf-explore-title">
+                  Explore more
+                  <ChevronDown aria-hidden="true" />
+                </h2>
+                <div className="sf-explore-strip">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById("smartfare-highlights")?.scrollIntoView({ behavior: "smooth" })}
+                  >
+                    <TrendingUp aria-hidden="true" />
+                    <span><strong>Fare prediction</strong><small>Buy now or wait?</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFaqOpenQuestion("fare-lock");
+                      setFaqResetKey((key) => key + 1);
+                      document.getElementById("faqs")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  >
+                    <Clock aria-hidden="true" />
+                    <span><strong>Lock price</strong><small>Hold a fare for 15 minutes</small></span>
+                  </button>
+                  <button type="button" onClick={() => setActiveTab("dgca")}>
+                    <Scale aria-hidden="true" />
+                    <span><strong>DGCA rights</strong><small>Delay, cancellation, refunds</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById("popular-routes")?.scrollIntoView({ behavior: "smooth" })}
+                  >
+                    <Plane aria-hidden="true" />
+                    <span><strong>Popular routes</strong><small>Tap to load fares</small></span>
+                  </button>
+                </div>
+              </section>
             )}
 
             {/* Fare Trajectory Chart */}
@@ -3051,7 +3206,7 @@ function SmartFareInnerApp() {
             </section>
 
             {/* Colorful Offers & Fare Highlights Strip */}
-            <section className="sf-offer-section bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+            <section id="smartfare-highlights" className="sf-offer-section bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <div className="flex items-center gap-2">
                 <Tag className="w-5 h-5 text-rose-600" />
                 <h3 className="text-lg font-extrabold text-slate-900">SmartFare Highlights & Insights</h3>
@@ -3304,7 +3459,11 @@ function SmartFareInnerApp() {
                 document.getElementById("popular-routes")?.scrollIntoView({ behavior: "smooth" });
               }} />
             )}
-            <FAQSection />
+            <FAQSection
+              key={faqResetKey}
+              openQuestionId={faqOpenQuestion}
+              onOpenQuestionChange={setFaqOpenQuestion}
+            />
           </section>
         )}
         {activeTab === "trends" && (

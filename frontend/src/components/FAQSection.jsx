@@ -7,49 +7,49 @@ const FAQ_ITEMS = [
     category: "Fares & pricing",
     question: "How are SmartFare estimates calculated?",
     answer:
-      "SmartFare uses one deterministic fare engine for route distance, travel date, airline, cabin, fare type, passenger mix, taxes, and fees. Estimates are for comparison and may differ from an airline's final checkout price.",
+      "SmartFare uses a deterministic fare engine for route distance, travel date, airline, cabin, fare type, and passenger mix, then adds modelled taxes and fees. These are comparison estimates, not live airline quotes or guaranteed checkout prices.",
   },
   {
     id: "fare-history",
     category: "Fares & pricing",
     question: "Are the Fare History prices recorded ticket prices?",
     answer:
-      "No. The trend view generates deterministic estimates for nearby departure-date windows and shows the cheapest fare for your current route, dates, trip type, cabin, passenger mix, and airline filter. It is not a feed of past airline bookings or live market prices.",
+      "No. Fare History is generated from fare-engine estimates for nearby departure dates. It is not a record of past tickets or live prices.",
   },
   {
     id: "fare-alerts",
     category: "Fares & pricing",
     question: "How do Fare Alerts and the watchlist work?",
     answer:
-      "Create a target for the selected route, dates, trip type, cabin, and airline filter. SmartFare shows the cheapest fare right now from the matching results and an in-app indicator when it reaches your target. Alerts are saved in this browser and are not emailed or sent as push notifications.",
+      "Alerts compare your target with SmartFare's current matching estimate and show an in-app notice when it reaches the target. Alert settings are stored in this browser; no email or push notification is sent.",
   },
   {
     id: "fare-lock",
     category: "Fares & pricing",
     question: "What does the 15-minute fare lock do?",
     answer:
-      "It keeps the current round-trip fare snapshot visible for up to 15 minutes. The lock expires automatically or releases when fare inputs such as route, dates, cabin, passenger mix, fare type, or airline change.",
+      "The 15-minute lock is a client-side simulation. It stores a fare snapshot and expiry in this browser, but does not reserve a seat or bind an airline fare. It releases on expiry or when fare-defining search inputs change.",
   },
   {
     id: "search-filters",
     category: "Search & booking",
     question: "How do I refine a flight search?",
     answer:
-      "Choose your airports and travel dates, then set passengers, cabin, airline, stops, and departure-time preferences before searching. Days before departure is derived from your local calendar date. Popular routes and fare modes can also prefill search options.",
+      "Choose airports and dates, then set passengers, cabin, airline, stops, and departure-time preferences. Round-trip return options are modelled estimates, not confirmed schedules. GO FIRST and Vistara entries are legacy labels from the 2022 dataset; those airlines no longer operate under those names.",
   },
   {
     id: "booking-receipt",
     category: "Search & booking",
     question: "Where can I find my PNR and ticket receipt?",
     answer:
-      "Sign in before booking. After confirmation, open My Trips to view the PNR and download the booking PDF. Airport-procedure documents are shown when the booking response provides a link.",
+      "After confirming a booking, use My Trips to see its PNR and download the booking PDF. Airport-procedure documents appear only when the booking response includes a link.",
   },
   {
     id: "risk-rights",
     category: "Travel & rights",
     question: "Are disruption risk scores and DGCA guidance real-time?",
     answer:
-      "Disruption scores and example delay/cancellation figures are illustrative unless operational data is connected. The DGCA Rights section is informational and is not legal advice; confirm current rules with the airline or regulator.",
+      "Disruption scores and delay or cancellation examples are illustrative. DGCA guidance is educational information, not legal advice or a guarantee of eligibility; check current regulator guidance and airline terms.",
   },
 ];
 

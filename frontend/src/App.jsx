@@ -9,6 +9,13 @@ import FareInsightStrip from "./components/results/FareInsightStrip.jsx";
 import LegSortControls from "./components/results/LegSortControls.jsx";
 import ModifySearchBar from "./components/results/ModifySearchBar.jsx";
 import ResultsPageHeading from "./components/results/ResultsPageHeading.jsx";
+import HomeFooter from "./components/home/HomeFooter.jsx";
+import {
+  FlightsFromCitySection,
+  HighlightsSection,
+  PopularRoutesSection,
+  SmartPicksSection,
+} from "./components/home/HomeSections.jsx";
 import { buildDatePairs, formatWeekdayDate } from "./components/results/dateUtils.js";
 import { SUPPORTED_CABINS } from "./components/results/cabins.js";
 import FlightLegCard from "./components/results/FlightLegCard.jsx";
@@ -24,6 +31,7 @@ import {
   FlightSearchError,
 } from "./components/results/FlightResultsStates.jsx";
 import "./components/results/results.css";
+import "./components/home/home.css";
 import { INDIAN_AIRPORTS } from "./js/data/airports.js";
 import {
   Plane,
@@ -40,7 +48,6 @@ import {
   Ticket,
   X,
   TrendingUp,
-  Tag,
   BellRing,
   Menu,
   ChevronDown,
@@ -164,46 +171,6 @@ const FARE_MODES = [
   { id: "business", label: "Business Cabin", sub: "Priority comfort class", stops: "", travelClass: "Business" },
 ];
 
-const POPULAR_ROUTES = [
-  { from: "BLR", to: "DEL", tag: "Top Route", note: "Morning and evening slots - Instant fare forecast", stops: "" },
-  { from: "BOM", to: "BLR", tag: "High Frequency", note: "Quick metro hop - Compare stops and fares", stops: "" },
-  { from: "DEL", to: "BOM", tag: "Business and Leisure", note: "Frequent daily departures - Price trend", stops: "" },
-  { from: "BLR", to: "BOM", tag: "Popular Pick", note: "Direct and connecting options - Fare insight", stops: "" },
-];
-
-const OFFER_CARDS = [
-  {
-    badge: "FARE INSIGHT",
-    badgeCls: "bg-amber-100 text-amber-900",
-    title: "Book Early to Beat Last-Minute Spikes",
-    desc: "See predicted price curves from 60 days down to 1 day before departure.",
-    code: "XGBOOST R2 ~0.945",
-    cta: "Try 30d Window",
-    action: { stops: "", travelClass: "Economy", daysAhead: 30 },
-    accent: "border-t-4 border-t-amber-500",
-  },
-  {
-    badge: "NON-STOP PICK",
-    badgeCls: "bg-sky-100 text-sky-900",
-    title: "Direct Flights With Lower Layover Time",
-    desc: "Filter straight to 0-stop flights and compare predicted INR fares side by side.",
-    code: "0-STOP FILTER",
-    cta: "Filter Non-Stop",
-    action: { stops: "0", travelClass: "Economy" },
-    accent: "border-t-4 border-t-sky-600",
-  },
-  {
-    badge: "PASSENGER SHIELD",
-    badgeCls: "bg-emerald-100 text-emerald-900",
-    title: "Know Your DGCA Delay & Refund Rights",
-    desc: "Check scenario-based guidance for delays, cancellations, and denied boarding.",
-    code: "DGCA CHARTER",
-    cta: "Open DGCA Guide",
-    tab: "dgca",
-    accent: "border-t-4 border-t-emerald-600",
-  },
-];
-
 function localTodayIso() {
   const today = new Date();
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -243,13 +210,6 @@ function SearchTile({ label, className = "", showChevron = false, children }) {
     </div>
   );
 }
-const DESTINATION_MEDIA = {
-  GOI: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=800&q=75",
-  BOM: "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=800&q=75",
-  DEL: "https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=800&q=75",
-  BLR: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=800&q=75",
-};
-
 const AIRLINE_META = {
   "6E": {
     name: "IndiGo",
@@ -287,60 +247,6 @@ const AIRLINE_META = {
     kind: "sg",
   },
 };
-
-const LIVE_SHOWCASE_ADS = [
-  {
-    id: "ad-goa",
-    badge: "WEEKEND ESCAPE",
-    title: "Sunlit Coastal Routes Across India",
-    subtitle: "Morning departures with flexible rescheduling & instant fare lock.",
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80",
-    cta: "Explore Coastal Deals",
-  },
-  {
-    id: "ad-sky",
-    badge: "CLASSIC CABIN PASS",
-    title: "Smooth Non-Stop Skies Across India",
-    subtitle: "Compare live timings, cabin perks, and card savings in one view.",
-    image: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=900&q=80",
-    cta: "Compare Timings",
-  },
-];
-
-function ShowcaseAdsStrip({ onPick }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
-      {LIVE_SHOWCASE_ADS.map((ad) => (
-        <div
-          key={ad.id}
-          className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white min-h-[156px] flex items-end p-4 shadow-xs"
-        >
-          <img
-            src={ad.image}
-            alt={ad.title}
-            className="absolute inset-0 w-full h-full object-cover opacity-55"
-          />
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3 w-full">
-            <div>
-              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-xs font-black tracking-wider uppercase mb-1">
-                {ad.badge}
-              </span>
-              <div className="text-base font-extrabold leading-snug">{ad.title}</div>
-              <div className="text-xs text-slate-200 mt-0.5">{ad.subtitle}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onPick && onPick(ad)}
-              className="shrink-0 px-3.5 py-2 rounded-lg bg-white text-slate-900 hover:bg-sky-50 text-xs font-black cursor-pointer"
-            >
-              {ad.cta}
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const LAYOVER_CITIES_LIST = [
   "Ahmedabad", "Indore", "Vadodara",
@@ -1651,6 +1557,9 @@ function SmartFareInnerApp() {
     const requestReturnDate = options.returnDate || returnDate;
     const requestTripType = options.tripType || tripType;
     const requestFareMode = options.fareMode || fareMode;
+    const requestAdults = options.adults ?? adults;
+    const requestChildren = options.children ?? childrenPax;
+    const requestInfants = options.infants ?? infantsPax;
     const requestDaysLeft = getDaysUntilDeparture(requestDepartureDate);
     const requestId = ++searchRequestId.current;
     setSearchError("");
@@ -1695,9 +1604,9 @@ function SmartFareInnerApp() {
           departureDate: requestDepartureDate,
           returnDate: requestReturnDate,
           tripType: requestTripType,
-          adults,
-          children: childrenPax,
-          infants: infantsPax,
+          adults: requestAdults,
+          children: requestChildren,
+          infants: requestInfants,
           fareMode: requestFareMode,
           form: f,
         }),
@@ -1765,6 +1674,44 @@ function SmartFareInnerApp() {
     runSearchRef.current = runSearch;
   }, [runSearch]);
 
+  const handleHomeSearch = useCallback((route, config) => {
+    const selectedDeparture = config.departureDate || departureDate;
+    const selectedReturn = config.returnDate || returnDate;
+    const selectedCabin = config.cabin || "Economy";
+    const selectedTripType = config.tripType || "round_trip";
+    const selectedFareMode = selectedCabin === "Business" ? "business" : "regular";
+    const updatedForm = {
+      ...searchForm,
+      source_city: cityNameFor(route.from),
+      destination_city: cityNameFor(route.to),
+      departure_time: config.departureTime || searchForm.departure_time,
+      arrival_time: config.arrivalTime || searchForm.arrival_time,
+      travel_class: selectedCabin,
+      airline_filter: config.airlineFilter || "ALL",
+      max_stops: config.maxStops ?? "",
+    };
+
+    setOrigin(route.from);
+    setDestination(route.to);
+    setDepartureDate(selectedDeparture);
+    setReturnDate(selectedReturn);
+    setTripType(selectedTripType);
+    setAdults(1);
+    setChildrenPax(0);
+    setInfantsPax(0);
+    setFareMode(selectedFareMode);
+    setSearchForm(updatedForm);
+    runSearch(updatedForm, {
+      departureDate: selectedDeparture,
+      returnDate: selectedReturn,
+      tripType: selectedTripType,
+      fareMode: selectedFareMode,
+      adults: 1,
+      children: 0,
+      infants: 0,
+    });
+  }, [departureDate, returnDate, runSearch, searchForm]);
+
   function selectDatePair(dep, ret) {
     setDepartureDate(dep);
     setReturnDate(ret);
@@ -1786,6 +1733,78 @@ function SmartFareInnerApp() {
       setFareNotice("Could not copy link. Copy the URL from the address bar.");
     }
   }
+
+  function handleHighlightAction(highlight) {
+    if (highlight.tab) {
+      setActiveTab(highlight.tab);
+      return;
+    }
+
+    if (!highlight.action) return;
+    const updated = {
+      ...searchForm,
+      max_stops: highlight.action.stops,
+      travel_class: highlight.action.travelClass,
+    };
+    setSearchForm(updated);
+    if (highlight.action.daysAhead) {
+      const nextDeparture = addDaysIso(highlight.action.daysAhead);
+      const nextReturn = returnDate < nextDeparture
+        ? addDaysIso(highlight.action.daysAhead + 5)
+        : returnDate;
+      setDepartureDate(nextDeparture);
+      if (nextReturn !== returnDate) setReturnDate(nextReturn);
+      setFareMode("early");
+      runSearch(updated, {
+        departureDate: nextDeparture,
+        returnDate: nextReturn,
+        fareMode: "early",
+      });
+      return;
+    }
+
+    const nextFareMode = highlight.action.stops === "0" ? "nonstop" : fareMode;
+    if (highlight.action.stops === "0") setFareMode(nextFareMode);
+    runSearch(updated, { fareMode: nextFareMode });
+  }
+
+  const handleFooterNavigate = useCallback((destinationName) => {
+    if (destinationName === "flights") {
+      setActiveTab("search");
+      setIsSearchEditing(true);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          document.getElementById("search-form")?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            block: "start",
+          });
+        });
+      });
+      return;
+    }
+    if (destinationName === "trends") setActiveTab("trends");
+    if (destinationName === "alerts") setFareAlertsOpen(true);
+    if (destinationName === "dgca") setActiveTab("dgca");
+    if (destinationName === "trips") setActiveTab("bookings");
+  }, [setActiveTab]);
+
+  const handleFooterFaq = useCallback((questionId) => {
+    setActiveTab("search");
+    if (hasSearched) {
+      setHasSearched(false);
+      setIsSearchEditing(true);
+    }
+    setFaqOpenQuestion(questionId);
+    setFaqResetKey((key) => key + 1);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById("faqs")?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    });
+  }, [hasSearched, setActiveTab]);
 
   function applyFareMode(mode) {
     setFareMode(mode.id);
@@ -2045,6 +2064,24 @@ function SmartFareInnerApp() {
   });
 
   const selectedAirlineFilter = searchForm?.airline_filter || "ALL";
+  const homeFareContext = useMemo(() => ({
+    departureDate,
+    returnDate,
+    fareType,
+    departureTime: searchForm.departure_time || "Morning",
+    arrivalTime: searchForm.arrival_time || "Evening",
+    airlineFilter: selectedAirlineFilter,
+    maxStops: searchForm.max_stops ?? "",
+    cityNameFor,
+  }), [
+    departureDate,
+    returnDate,
+    fareType,
+    searchForm.departure_time,
+    searchForm.arrival_time,
+    selectedAirlineFilter,
+    searchForm.max_stops,
+  ]);
   const filteredFlights = enrichedFlights.filter((flight) => {
     const sourceCode = flightEndpointCode(flight, "source") || normalizeAirportCode(flight.source_city || activeOrigin);
     const destinationCode = flightEndpointCode(flight, "destination") || normalizeAirportCode(flight.destination_city || activeDestination);
@@ -3217,6 +3254,9 @@ function SmartFareInnerApp() {
                   Explore more
                   <ChevronDown aria-hidden="true" />
                 </h2>
+                <p className="sf-explore-description">
+                  Quick access to fare tools and passenger guidance.
+                </p>
                 <div className="sf-explore-strip">
                   <button
                     type="button"
@@ -3515,117 +3555,28 @@ function SmartFareInnerApp() {
                 </div>
               </div>
             )}
-            {/* Popular Places and Routes Cards */}
+
             {!hasSearched && (
-            <>
-            <section id="popular-routes" className="sf-popular-routes bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-lg font-extrabold text-slate-900">Popular Routes and Places</h3>
-                  <p className="text-xs text-slate-500">Click any route card to load predicted flight details immediately</p>
-                </div>
+              <div className="sf-home-sections">
+                <PopularRoutesSection
+                  context={homeFareContext}
+                  getReturnFlights={getReturnFlights}
+                  onSelectRoute={handleHomeSearch}
+                />
+                <SmartPicksSection
+                  context={homeFareContext}
+                  cityNameFor={cityNameFor}
+                  getReturnFlights={getReturnFlights}
+                  onSelectPick={handleHomeSearch}
+                />
+                <HighlightsSection onAction={handleHighlightAction} />
+                <FlightsFromCitySection
+                  context={homeFareContext}
+                  cityNameFor={cityNameFor}
+                  getReturnFlights={getReturnFlights}
+                  onSelectCity={handleHomeSearch}
+                />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {POPULAR_ROUTES.map((r) => (
-                  <button
-                    type="button"
-                    key={r.from + "-" + r.to}
-                    onClick={() => {
-                      const u = {
-                        ...searchForm,
-                        source_city: cityNameFor(r.from),
-                        destination_city: cityNameFor(r.to),
-                        max_stops: r.stops,
-                      };
-                      setOrigin(r.from);
-                      setDestination(r.to);
-                      setSearchForm(u);
-                      runSearch(u);
-                    }}
-                    className="sf-route-card rounded-2xl border border-slate-200 bg-slate-50 hover:bg-sky-50/60 hover:border-sky-300 p-4 transition cursor-pointer flex items-center justify-between gap-4 text-left w-full"
-                  >
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={DESTINATION_MEDIA[r.to] || DESTINATION_MEDIA.GOI}
-                        alt={cityNameFor(r.to)}
-                        className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
-                      />
-                      <div className="space-y-1">
-                        <span className="inline-block text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">{r.tag}</span>
-                        <div className="text-base font-black text-slate-900">{cityNameFor(r.from)} → {cityNameFor(r.to)}</div>
-                        <p className="text-xs text-slate-600">{r.note}</p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">View Flights</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Colorful Offers & Fare Highlights Strip */}
-            <section id="smartfare-highlights" className="sf-offer-section bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-rose-600" />
-                <h3 className="text-lg font-extrabold text-slate-900">SmartFare Highlights & Insights</h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {OFFER_CARDS.map((o) => (
-                  <div
-                    key={o.title}
-                    className={"rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3 " + o.accent}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={"text-xs font-extrabold px-2.5 py-0.5 rounded-full " + o.badgeCls}>
-                          {o.badge}
-                        </span>
-                        <span className="text-xs font-mono font-bold text-slate-500">{o.code}</span>
-                      </div>
-                      <h4 className="font-extrabold text-sm text-slate-900">{o.title}</h4>
-                      <p className="text-xs text-slate-600">{o.desc}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (o.tab) {
-                          setActiveTab(o.tab);
-                        } else if (o.action) {
-                          const u = {
-                            ...searchForm,
-                            max_stops: o.action.stops,
-                            travel_class: o.action.travelClass,
-                          };
-                          setSearchForm(u);
-                          if (o.action.daysAhead) {
-                            setFareMode("early");
-                            const nextDeparture = addDaysIso(o.action.daysAhead);
-                            setDepartureDate(nextDeparture);
-                            const nextReturn = returnDate < nextDeparture
-                              ? addDaysIso(o.action.daysAhead + 5)
-                              : returnDate;
-                            if (nextReturn !== returnDate) setReturnDate(nextReturn);
-                            runSearch(u, {
-                              departureDate: nextDeparture,
-                              returnDate: nextReturn,
-                              fareMode: "early",
-                            });
-                          } else {
-                            const nextFareMode = o.action.stops === "0" ? "nonstop" : fareMode;
-                            if (o.action.stops === "0") setFareMode(nextFareMode);
-                            runSearch(u, { fareMode: nextFareMode });
-                          }
-                        }
-                      }}
-                      className="self-start text-xs font-extrabold text-sky-700 hover:text-sky-900 underline cursor-pointer"
-                    >
-                      {o.cta}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            </>
             )}
           </>
         )}
@@ -3820,15 +3771,12 @@ function SmartFareInnerApp() {
         {activeTab === "search" && (
           <section className="sf-search-support" aria-label="More search tools and travel information">
             {!hasSearched && (
-              <ShowcaseAdsStrip onPick={() => {
-                document.getElementById("popular-routes")?.scrollIntoView({ behavior: "smooth" });
-              }} />
+              <FAQSection
+                key={faqResetKey}
+                openQuestionId={faqOpenQuestion}
+                onOpenQuestionChange={setFaqOpenQuestion}
+              />
             )}
-            <FAQSection
-              key={faqResetKey}
-              openQuestionId={faqOpenQuestion}
-              onOpenQuestionChange={setFaqOpenQuestion}
-            />
           </section>
         )}
         {activeTab === "trends" && (
@@ -3977,12 +3925,16 @@ function SmartFareInnerApp() {
         </div>
       )}
 
-      <footer className="bg-slate-900 text-slate-400 text-xs py-5 mt-auto">
-        <div className="page-container flex flex-wrap justify-between gap-2">
-          <span>SmartFare • ML model trained on 2022 flight dataset</span>
-          <span>Disruption scores are illustrative/assumed • DGCA guidance is educational only</span>
-        </div>
-      </footer>
+      <HomeFooter
+        hasStickyFareBar={
+          activeTab === "search" &&
+          hasSearched &&
+          Boolean(selectedOutboundFlight) &&
+          (tripType !== "round_trip" || Boolean(selectedReturnFlight))
+        }
+        onNavigate={handleFooterNavigate}
+        onOpenFaq={handleFooterFaq}
+      />
       <FareAlertPanel
         open={fareAlertsOpen}
         onOpenChange={setFareAlertsOpen}

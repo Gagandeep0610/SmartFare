@@ -1,0 +1,915 @@
+.sf-main.sf-home-main {
+  background: var(--bg);
+}
+
+.sf-main.sf-home-main > * + * {
+  margin-top: 56px;
+}
+
+.sf-main.sf-home-main .sf-search-form {
+  margin-bottom: 0;
+}
+
+.sf-main.sf-home-main .sf-search-support {
+  display: block;
+}
+
+.sf-home-sections {
+  display: grid;
+  min-width: 0;
+  gap: 56px;
+}
+
+.sf-home-section {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+
+.sf-home-section-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.sf-home-section-heading h2,
+.sf-faq-section #faq-heading {
+  margin: 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.sf-home-section-heading p,
+.sf-faq-section .sf-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sf-explore-more {
+  display: grid;
+  gap: 12px;
+}
+
+.sf-explore-more h2 {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.sf-explore-more h2 svg {
+  display: none;
+}
+
+.sf-explore-description {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.sf-explore-strip {
+  border-radius: 16px;
+}
+
+.sf-popular-route-section,
+.sf-smart-picks-section,
+.sf-city-routes-section,
+.sf-highlights-section {
+  overflow: hidden;
+}
+
+.sf-home-route-track {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sf-popular-route-card {
+  position: relative;
+  min-width: 0;
+  min-height: 318px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--card);
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.sf-popular-route-action {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 318px;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sf-home-city-frame {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--dark-2), var(--primary));
+}
+
+.sf-home-city-frame--wide {
+  width: 100%;
+  height: 160px;
+}
+
+.sf-home-city-frame--round {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+.sf-home-city-photo,
+.sf-home-city-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  object-fit: cover;
+}
+
+.sf-home-city-fallback {
+  background: linear-gradient(135deg, var(--dark-2), var(--primary));
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.sf-home-city-fallback--wide span {
+  padding: 12px;
+}
+
+.sf-home-city-fallback--round {
+  font-size: 14px;
+}
+
+.sf-popular-route-copy {
+  display: grid;
+  width: 100%;
+  flex: 1;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+}
+
+.sf-popular-route-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sf-popular-route-name span {
+  color: var(--primary);
+}
+
+.sf-popular-route-meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sf-popular-route-fare {
+  display: flex;
+  min-height: 42px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: auto;
+}
+
+.sf-popular-route-fare > strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.sf-popular-route-fare > span,
+.sf-home-estimate-chip {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sf-home-fare-skeleton {
+  display: inline-block;
+  width: 94px;
+  height: 1em;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e8edf4 25%, #f5f7fa 50%, #e8edf4 75%);
+  background-size: 200% 100%;
+  animation: sf-home-shimmer 1.2s ease-in-out infinite;
+  vertical-align: -0.08em;
+}
+
+.sf-home-fare-error {
+  color: #9a3412;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sf-home-retry {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--primary-50);
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sf-pick-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sf-pick-tabs button {
+  min-height: 40px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sf-pick-tabs button.is-active {
+  border-color: var(--primary);
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+.sf-smart-pick-track {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sf-smart-pick-card {
+  display: flex;
+  min-width: 0;
+  min-height: 228px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.sf-smart-pick-route {
+  min-height: 42px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.sf-smart-pick-dates {
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sf-smart-pick-fare {
+  display: block;
+  min-height: 32px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.sf-smart-pick-fare > span {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sf-home-estimate-chip {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+.sf-home-view-flights,
+.sf-highlight-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sf-home-view-flights svg,
+.sf-highlight-link svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 160ms ease;
+}
+
+.sf-home-view-flights:hover svg,
+.sf-highlight-link:hover svg {
+  transform: translateX(3px);
+}
+
+.sf-home-view-flights:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.sf-home-footnote,
+.sf-home-city-partners {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sf-highlight-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sf-highlight-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 230px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.sf-highlight-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--amber);
+  content: "";
+}
+
+.sf-highlight-card--primary::before {
+  background: var(--grad-primary);
+}
+
+.sf-highlight-card--green::before {
+  background: var(--success);
+}
+
+.sf-highlight-topline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.sf-home-badge {
+  display: inline-flex;
+  min-height: 24px;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sf-home-badge--amber {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.sf-home-badge--blue {
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+.sf-home-badge--green {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.sf-highlight-code {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-highlight-card h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.sf-highlight-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sf-city-route-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sf-city-route-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 14px;
+  background: var(--card);
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.sf-city-route-action {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 112px;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sf-city-route-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 7px;
+}
+
+.sf-city-route-copy > strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sf-city-route-fare {
+  min-height: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sf-city-route-arrow {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--primary);
+}
+
+.sf-home-section .card,
+.sf-popular-route-card,
+.sf-city-route-card {
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 26px rgb(var(--ink-rgb) / 5%);
+}
+
+.sf-home-section button:focus-visible,
+.sf-home-footer button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.sf-faq-section {
+  border-radius: 16px;
+}
+
+.sf-faq-section .sf-section-heading {
+  align-items: flex-end;
+}
+
+.sf-faq-section .sf-section-heading p {
+  margin-top: 6px;
+}
+
+.sf-faq-section .sf-faq-tools {
+  margin-top: 16px;
+}
+
+.sf-faq-section .sf-faq-category {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sf-faq-section .sf-faq-question-text {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sf-faq-section .sf-faq-item.is-open {
+  margin: 6px 0;
+  border-left: 3px solid var(--primary);
+  background: var(--primary-50);
+}
+
+.sf-faq-section .sf-faq-item.is-open .sf-faq-question {
+  padding-left: 12px;
+}
+
+.sf-faq-section .sf-faq-item.is-open .sf-faq-answer-inner p {
+  padding-left: 12px;
+}
+
+.sf-faq-section .sf-faq-answer-inner p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.sf-home-footer {
+  width: 100%;
+  margin-top: 0;
+  padding: 48px 0 24px;
+  background: var(--grad-dark);
+  color: #fff;
+}
+
+.sf-home-footer.has-sticky-fare-bar {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+}
+
+.sf-home-footer-main {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+
+.sf-home-footer-brand-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.sf-home-footer-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--grad-primary);
+  color: #fff;
+}
+
+.sf-home-footer-mark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.sf-home-footer-brand p,
+.sf-home-footer-about p {
+  max-width: 310px;
+  margin: 12px 0 0;
+  color: rgb(255 255 255 / 76%);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sf-home-footer-column {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 11px;
+}
+
+.sf-home-footer-column h2 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.sf-home-footer-column p {
+  margin: 0;
+  color: rgb(255 255 255 / 76%);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sf-home-footer-link,
+.sf-home-footer-back-top {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 78%);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.sf-home-footer-link:hover,
+.sf-home-footer-back-top:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sf-home-footer-disclaimer {
+  margin-top: 32px;
+  padding: 18px 0;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+  border-bottom: 1px solid rgb(255 255 255 / 18%);
+}
+
+.sf-home-footer-disclaimer p {
+  max-width: 1120px;
+  margin: 0;
+  color: rgb(255 255 255 / 70%);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.sf-home-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 18px;
+  color: rgb(255 255 255 / 72%);
+  font-size: 12px;
+}
+
+.sf-home-footer-back-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+@keyframes sf-home-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.sf-popular-route-card:hover,
+.sf-highlight-card:hover,
+.sf-city-route-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgb(var(--ink-rgb) / 9%);
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sf-home-route-track,
+  .sf-highlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sf-smart-pick-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sf-city-route-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sf-home-footer-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .sf-main.sf-home-main > * + * {
+    margin-top: 40px;
+  }
+
+  .sf-home-sections {
+    gap: 40px;
+  }
+
+  .sf-home-section {
+    gap: 16px;
+  }
+
+  .sf-home-section-heading h2,
+  .sf-faq-section #faq-heading,
+  .sf-explore-more h2 {
+    font-size: 24px;
+  }
+
+  .sf-explore-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 16px;
+  }
+
+  .sf-explore-strip button {
+    min-height: 72px;
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+
+  .sf-explore-strip button + button::before {
+    display: none;
+  }
+
+  .sf-explore-strip button:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .sf-explore-strip button:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .sf-explore-strip button > svg {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+
+  .sf-explore-strip strong {
+    font-size: 14px;
+  }
+
+  .sf-explore-strip small {
+    font-size: 11px;
+  }
+
+  .sf-home-route-track,
+  .sf-smart-pick-track {
+    display: flex;
+    width: 100%;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .sf-home-route-track::-webkit-scrollbar,
+  .sf-smart-pick-track::-webkit-scrollbar,
+  .sf-pick-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sf-popular-route-card {
+    flex: 0 0 min(82vw, 310px);
+    scroll-snap-align: start;
+  }
+
+  .sf-smart-pick-card {
+    flex: 0 0 min(78vw, 290px);
+    scroll-snap-align: start;
+  }
+
+  .sf-highlight-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sf-highlight-card {
+    min-height: 205px;
+  }
+
+  .sf-city-route-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sf-city-route-action {
+    min-height: 100px;
+    gap: 10px;
+    padding: 12px 10px;
+  }
+
+  .sf-home-city-frame--round {
+    width: 56px;
+    height: 56px;
+  }
+
+  .sf-city-route-copy > strong {
+    font-size: 14px;
+  }
+
+  .sf-city-route-fare {
+    font-size: 12px;
+  }
+
+  .sf-city-route-arrow {
+    display: none;
+  }
+
+  .sf-faq-section .sf-section-heading {
+    align-items: flex-start;
+  }
+
+  .sf-faq-section .sf-faq-tools {
+    gap: 10px;
+  }
+
+  .sf-home-footer {
+    padding: 36px 0 20px;
+  }
+
+  .sf-home-footer.has-sticky-fare-bar {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sf-home-footer-main {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .sf-home-footer-disclaimer {
+    margin-top: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-home-fare-skeleton {
+    animation: none;
+  }
+
+  .sf-popular-route-card,
+  .sf-highlight-card,
+  .sf-city-route-card,
+  .sf-home-view-flights svg,
+  .sf-highlight-link svg {
+    transition: none;
+  }
+
+  .sf-popular-route-card:hover,
+  .sf-highlight-card:hover,
+  .sf-city-route-card:hover,
+  .sf-home-view-flights:hover svg,
+  .sf-highlight-link:hover svg {
+    transform: none;
+  }
+
+  .sf-faq-section .sf-faq-answer,
+  .sf-faq-section .sf-faq-chevron {
+    transition: none;
+  }
+}

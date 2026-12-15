@@ -11,6 +11,16 @@ import ModifySearchBar from "./components/results/ModifySearchBar.jsx";
 import ResultsPageHeading from "./components/results/ResultsPageHeading.jsx";
 import { buildDatePairs, formatWeekdayDate } from "./components/results/dateUtils.js";
 import { SUPPORTED_CABINS } from "./components/results/cabins.js";
+import FlightLegCard from "./components/results/FlightLegCard.jsx";
+import { isLegacyCarrier } from "./components/results/legacyCarriers.js";
+import StickyFareBar from "./components/results/StickyFareBar.jsx";
+import {
+  CabinFareSkeleton,
+  DatePairSkeleton,
+  FlightSearchEmpty,
+  FlightResultsSkeleton,
+  FlightSearchError,
+} from "./components/results/FlightResultsStates.jsx";
 import "./components/results/results.css";
 import { INDIAN_AIRPORTS } from "./js/data/airports.js";
 import {
@@ -33,7 +43,6 @@ import {
   Menu,
   ChevronDown,
   History,
-  LoaderCircle,
   Send,
   Sparkles,
 } from "lucide-react";
@@ -48,7 +57,6 @@ import {
 } from "recharts";
 import { apiRequest, downloadBookingPdf } from "./api";
 import { formatINR, getDaysUntilDeparture, getTripPricing } from "./fare/fareEngine.js";
-import AirlineLogo from "./components/media/AirlineLogo.jsx";
 import HeroBackground from "./components/media/HeroBackground.jsx";
 
 const CITY_NAME_BY_IATA = Object.freeze(
@@ -77,6 +85,7 @@ const FARE_HISTORY_WINDOWS = [
 const DEFAULT_SIDEBAR_FILTERS = Object.freeze({
   nonStop: false,
   oneStop: false,
+  includeLegacyCarriers: true,
   hideNearby: false,
   maxPrice: 42000,
   airlines: [],
@@ -183,21 +192,6 @@ const OFFER_CARDS = [
     accent: "border-t-4 border-t-emerald-600",
   },
 ];
-
-function RiskBadge({ level, score }) {
-  const cls =
-    level === "High"
-      ? "bg-red-50 text-red-700 border-red-200"
-      : level === "Moderate"
-      ? "bg-amber-50 text-amber-800 border-amber-200"
-      : "bg-emerald-50 text-emerald-700 border-emerald-200";
-  return (
-    <span className={"inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border " + cls}>
-      <ShieldAlert className="w-3.5 h-3.5" />
-      {level} Risk ({Number(score).toFixed(2)})
-    </span>
-  );
-}
 
 function localTodayIso() {
   const today = new Date();
@@ -395,6 +389,7 @@ function SmartFiltersSidebar({
   const [popOneStop, setPopOneStop] = React.useState(false);
   const [maxPrice, setMaxPrice] = React.useState(42000);
   const [selectedAirlines, setSelectedAirlines] = React.useState([]);
+  const [includeLegacyCarriers, setIncludeLegacyCarriers] = React.useState(true);
   const [onwardMode, setOnwardMode] = React.useState("Arrival");
   const [returnMode, setReturnMode] = React.useState("Arrival");
   const [selectedAirports, setSelectedAirports] = React.useState([]);
@@ -419,6 +414,7 @@ function SmartFiltersSidebar({
     setPopNonStop(false);
     setHideNearby(false);
     setPopOneStop(false);
+    setIncludeLegacyCarriers(true);
     setMaxPrice(42000);
     setSelectedAirlines([]);
     setSelectedAirports([]);
@@ -432,6 +428,7 @@ function SmartFiltersSidebar({
   const clearFilter = useCallback((key, value) => {
     if (key === "nonStop") setPopNonStop(false);
     else if (key === "oneStop") setPopOneStop(false);
+    else if (key === "includeLegacyCarriers") setIncludeLegacyCarriers(true);
     else if (key === "hideNearby") setHideNearby(false);
     else if (key === "maxPrice") setMaxPrice(42000);
     else if (key === "airlines") setSelectedAirlines((items) => items.filter((item) => item !== value));
@@ -485,6 +482,7 @@ function SmartFiltersSidebar({
     () => ({
       nonStop: popNonStop,
       oneStop: popOneStop,
+      includeLegacyCarriers,
       hideNearby,
       maxPrice,
       airlines: selectedAirlines,
@@ -498,6 +496,7 @@ function SmartFiltersSidebar({
     [
       popNonStop,
       popOneStop,
+      includeLegacyCarriers,
       hideNearby,
       maxPrice,
       selectedAirlines,
@@ -752,6 +751,14 @@ function SmartFiltersSidebar({
                 <span className="text-slate-500 font-bold">{count}</span>
               </label>
             ))}
+            <label className="sf-legacy-toggle">
+              <input
+                type="checkbox"
+                checked={includeLegacyCarriers}
+                onChange={(event) => setIncludeLegacyCarriers(event.target.checked)}
+              />
+              <span>Include legacy carriers</span>
+            </label>
             {Object.keys(airlineCounts).length === 0 && <p className="text-slate-500">No airline results yet.</p>}
           </div>
         )}
@@ -1153,7 +1160,9 @@ function RoundTripComparisonBoard({
   const returnFlights = getReturnFlights(selectableOutboundFlights);
   const [outboundSort, setOutboundSort] = useState({ key: "price", direction: "asc" });
   const [returnSort, setReturnSort] = useState({ key: "price", direction: "asc" });
-  const priceForLeg = (leg, isReturnLeg) =>
+  const [openOutboundDetails, setOpenOutboundDetails] = useState(null);
+  const [openReturnDetails, setOpenReturnDetails] = useState(null);
+  const pricingForLeg = (leg, isReturnLeg) =>
     getTripPricing({
       origin: isReturnLeg ? toCode : fromCode,
       destination: isReturnLeg ? fromCode : toCode,
@@ -1165,6 +1174,7 @@ function RoundTripComparisonBoard({
       tripType: "one_way",
       outboundFlight: leg,
     }).outboundPerAdult;
+  const priceForLeg = (leg, isReturnLeg) => pricingForLeg(leg, isReturnLeg);
   const sortFlights = (items, sort, isReturnLeg) => {
     const direction = sort.direction === "asc" ? 1 : -1;
     const valueFor = (flight) => {
@@ -1179,91 +1189,70 @@ function RoundTripComparisonBoard({
   };
   const sortedOutbound = sortFlights(selectableOutboundFlights, outboundSort, false);
   const sortedReturn = sortFlights(returnFlights, returnSort, true);
-  const outboundDisplayIndices = new Set(
-    selectableOutboundFlights
-      .map((_, index) => index)
-      .filter((index) => index < 3 || index === selectedOutIdx)
-      .slice(0, selectedOutIdx >= 3 ? 2 : 3)
-      .concat(selectedOutIdx >= 3 ? [selectedOutIdx] : []),
-  );
-  const visibleOutboundEntries = sortedOutbound.filter((entry) => outboundDisplayIndices.has(entry.index));
-
-  const renderLegRow = (leg, idx, isSelected, onPick, legFrom, legTo, isReturnLeg) => {
+  const handleRadioKeyDown = (event, onPick) => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      onPick(Number(event.currentTarget.dataset.flightIndex));
+      return;
+    }
+    if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) return;
+    event.preventDefault();
+    const group = event.currentTarget.closest('[role="radiogroup"]');
+    const cards = Array.from(group?.querySelectorAll('[role="radio"]') || []);
+    if (!cards.length) return;
+    const increment = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+    const nextPosition = (cards.indexOf(event.currentTarget) + increment + cards.length) % cards.length;
+    const nextCard = cards[nextPosition];
+    onPick(Number(nextCard.dataset.flightIndex));
+    nextCard.focus();
+  };
+  const renderLegRow = (leg, idx, isSelected, onPick, legFrom, legTo, isReturnLeg, openDetails, setOpenDetails) => {
     const code = String(leg?.flight_number || leg?.code || leg?.flight_id || "6E-864");
-    const dep = leg?.departure_time || leg?.dep_time || "10:10";
-    const arr = leg?.arrival_time || leg?.arr_time || "12:40";
-    const durationHours = Number(leg?.duration_hrs);
-    const dur = leg?.duration || (Number.isFinite(durationHours) ? `${durationHours.toFixed(1)}h` : "Duration unavailable");
-    const stopsValue = Number(leg?.stops_num ?? leg?.stops);
-    const stops = Number.isFinite(stopsValue)
-      ? stopsValue === 0
-        ? "Non stop"
-        : `${stopsValue} stop${stopsValue === 1 ? "" : "s"}${leg?.via ? ` via ${leg.via}` : ""}`
-      : leg?.stops_label || leg?.stops || "Non stop";
-    const isNonstop = /non[\s-]*stop/i.test(String(stops));
-    const airline = String(leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "IndiGo")
+    const airline = String(leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "Unknown")
       .replace(/_/g, " ");
-    const finalFare = priceForLeg(leg, isReturnLeg);
+    const pricing = getTripPricing({
+      origin: isReturnLeg ? toCode : fromCode,
+      destination: isReturnLeg ? fromCode : toCode,
+      departureDate: isReturnLeg ? returnDate : departDate,
+      cabin,
+      fareType,
+      airlineFilter,
+      adults: 1,
+      tripType: "one_way",
+      outboundFlight: leg,
+    });
+    const flightKey = String(leg?.flight_id || leg?.flight_number || code);
+    const sourceAirport = INDIAN_AIRPORTS.find((airport) => airport.iata === legFrom);
+    const destinationAirport = INDIAN_AIRPORTS.find((airport) => airport.iata === legTo);
 
     return (
-      <div
+      <FlightLegCard
         key={`${legFrom}-${legTo}-${code}-${idx}`}
-        onClick={() => onPick(idx)}
-        className={`sf-leg-card ${isSelected ? "is-selected" : ""}`}
-        role="group"
-        aria-label={`${airline} ${code}, ${dep} ${legFrom} to ${arr} ${legTo}`}
-      >
-        <div className="sf-leg-top">
-          <div className="sf-leg-airline">
-            <AirlineLogo
-              airline={airline}
-              flightCode={code}
-              logoUrl={leg?.airline_logo || leg?.logo_url}
-              size="small"
-            />
-            <div className="min-w-0">
-              <div className="sf-leg-name">{airline}</div>
-              <div className="sf-leg-number">{code}</div>
-            </div>
-          </div>
-          <div className="sf-leg-price">
-            {formatINR(finalFare)}
-            <small>/adult</small>
-          </div>
-        </div>
-
-        <div className="sf-leg-bottom">
-          <div className="sf-leg-endpoint">
-            <div className="sf-leg-time">{dep}</div>
-            <div className="sf-leg-iata">{legFrom}</div>
-          </div>
-          <div className="sf-leg-duration">
-            <span>{dur}</span>
-            <span className="sf-leg-route-line" aria-hidden="true" />
-            <span className={`sf-leg-stops ${isNonstop ? "is-nonstop" : ""}`}>
-              {stops}
-            </span>
-          </div>
-          <div className="sf-leg-endpoint text-right">
-            <div className="sf-leg-time">{arr}</div>
-            <div className="sf-leg-iata">
-              {legTo}{isReturnLeg && idx === 0 ? " · HDO" : ""}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onPick(idx);
-            }}
-            aria-pressed={isSelected}
-            className={`sf-leg-select ${isSelected ? "is-selected" : ""}`}
-          >
-            {isSelected && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-            {isSelected ? "Selected" : "Select"}
-          </button>
-        </div>
-      </div>
+        flight={leg}
+        airline={airline}
+        flightNumber={code}
+        sourceCode={legFrom}
+        destinationCode={legTo}
+        sourceName={cityNameFor(legFrom)}
+        destinationName={cityNameFor(legTo)}
+        sourceAirportName={sourceAirport?.name}
+        destinationAirportName={destinationAirport?.name}
+        farePerAdult={pricing.outboundPerAdult}
+        fareBreakdown={pricing.breakdown}
+        fareTotal={pricing.grandTotal}
+        cabin={cabin}
+        selected={isSelected}
+        expanded={openDetails === flightKey}
+        onSelect={() => onPick(idx)}
+        onToggleDetails={() => setOpenDetails((open) => open === flightKey ? null : flightKey)}
+        cardRef={(node) => {
+          if (node) node.dataset.flightIndex = String(idx);
+        }}
+        onKeyDown={(event) => handleRadioKeyDown(
+          event,
+          onPick,
+        )}
+      />
     );
   };
 
@@ -1285,9 +1274,14 @@ function RoundTripComparisonBoard({
               direction: key === sort.key ? (sort.direction === "asc" ? "desc" : "asc") : "asc",
             }))}
           />
-          {visibleOutboundEntries.map(({ flight, index }) =>
-            renderLegRow(flight, index, index === selectedOutIdx, onSelectOutbound, fromCode, toCode, false)
-          )}
+          <div role="radiogroup" aria-label="Departure flights">
+            {sortedOutbound.map(({ flight, index }) =>
+              renderLegRow(
+                flight, index, index === selectedOutIdx, onSelectOutbound,
+                fromCode, toCode, false, openOutboundDetails, setOpenOutboundDetails,
+              )
+            )}
+          </div>
         </div>
 
         <div className="sf-leg-list">
@@ -1305,9 +1299,14 @@ function RoundTripComparisonBoard({
               direction: key === sort.key ? (sort.direction === "asc" ? "desc" : "asc") : "asc",
             }))}
           />
-          {sortedReturn.map(({ flight, index }) =>
-            renderLegRow(flight, index, index === selectedRetIdx, onSelectReturn, toCode, fromCode, true)
-          )}
+          <div role="radiogroup" aria-label="Return flights">
+            {sortedReturn.map(({ flight, index }) =>
+              renderLegRow(
+                flight, index, index === selectedRetIdx, onSelectReturn,
+                toCode, fromCode, true, openReturnDetails, setOpenReturnDetails,
+              )
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1380,6 +1379,8 @@ function SmartFareInnerApp() {
     typeof HTMLInputElement.prototype.showPicker === "function";
   const [sidebarFilters, setSidebarFilters] = useState(DEFAULT_SIDEBAR_FILTERS);
   const sidebarFiltersRef = useRef(DEFAULT_SIDEBAR_FILTERS);
+  const previousLegacyVisibility = useRef(true);
+  const previousVisibleFlights = useRef([]);
   const searchRequestId = useRef(0);
   const [selectedOutIdx, setSelectedOutIdx] = useState(() =>
     getCheapestComboIndices({
@@ -1402,6 +1403,9 @@ function SmartFareInnerApp() {
   const [trajectory, setTrajectory] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [searchErrorStatus, setSearchErrorStatus] = useState("");
+  const [oneWaySort, setOneWaySort] = useState({ key: "price", direction: "asc" });
+  const [openOneWayDetails, setOpenOneWayDetails] = useState(null);
   const resultsRef = useRef(null);
 
   useEffect(() => {
@@ -1511,12 +1515,18 @@ function SmartFareInnerApp() {
   }, []);
   const computedDaysLeft = getDaysUntilDeparture(departureDate);
   const updateSidebarFilters = useCallback((filters, actions) => {
-    const changed = JSON.stringify(sidebarFiltersRef.current) !== JSON.stringify(filters);
+    const previousFilters = sidebarFiltersRef.current;
+    const changed = JSON.stringify(previousFilters) !== JSON.stringify(filters);
     sidebarFiltersRef.current = filters;
     if (changed) {
       setSidebarFilters(filters);
-      setSelectedOutIdx(0);
-      setSelectedRetIdx(0);
+      const hidingLegacy =
+        previousFilters.includeLegacyCarriers !== false &&
+        filters.includeLegacyCarriers === false;
+      if (!hidingLegacy) {
+        setSelectedOutIdx(0);
+        setSelectedRetIdx(0);
+      }
     }
     filterActionsRef.current = actions;
   }, []);
@@ -1613,6 +1623,8 @@ function SmartFareInnerApp() {
     const requestDaysLeft = getDaysUntilDeparture(requestDepartureDate);
     const requestId = ++searchRequestId.current;
     setSearchError("");
+    setSearchErrorStatus("");
+    setOpenOneWayDetails(null);
     setHasSearched(true);
     scrollToSearchResults();
     if (!requestOrigin.trim() || !requestDestination.trim()) {
@@ -1676,6 +1688,7 @@ function SmartFareInnerApp() {
     } catch (err) {
       if (requestId === searchRequestId.current) {
         setSearchError(err.message || "Flight search failed. Please try again.");
+        setSearchErrorStatus(err.status ? `Status ${err.status}` : "");
       }
     } finally {
       if (requestId === searchRequestId.current) {
@@ -1902,6 +1915,7 @@ function SmartFareInnerApp() {
 
     return (
       routeMatches &&
+      (sidebarFilters.includeLegacyCarriers !== false || !isLegacyCarrier(flight)) &&
       (!sidebarFilters.hideNearby || (sourceCode === activeOrigin && destinationCode === activeDestination)) &&
       (selectedStops.length === 0 || selectedStops.includes(stops)) &&
       Number(flight.per_adult_inr) <= sidebarFilters.maxPrice &&
@@ -1925,6 +1939,53 @@ function SmartFareInnerApp() {
       ? enrichedFlights
       : DEFAULT_ROUND_TRIP_FLIGHTS;
   const comboReturnFlights = getReturnFlights(comboFlights);
+  useEffect(() => {
+    if (previousLegacyVisibility.current && sidebarFilters.includeLegacyCarriers === false) {
+      const previouslySelected = previousVisibleFlights.current[selectedOutIdx];
+      const selectedOutboundIndex = previouslySelected
+        ? filteredFlights.findIndex((flight) => flight.flight_id === previouslySelected.flight_id)
+        : -1;
+      const previouslySelectedReturn = getReturnFlights(previousVisibleFlights.current)[selectedRetIdx];
+      const selectedReturnIndex = previouslySelectedReturn
+        ? comboReturnFlights.findIndex(
+            (flight) => flight.flight_number === previouslySelectedReturn.flight_number,
+          )
+        : -1;
+      if (selectedOutboundIndex < 0 || selectedReturnIndex < 0) {
+        const cheapestCombo = getCheapestComboIndices({
+          flights: filteredFlights,
+          origin: activeOrigin,
+          destination: activeDestination,
+          departureDate,
+          returnDate,
+          cabin: activeCabin,
+          fareType,
+          airlineFilter: selectedAirlineFilter,
+        });
+        setSelectedOutIdx(cheapestCombo.outbound);
+        setSelectedRetIdx(cheapestCombo.returnFlight);
+      } else {
+        setSelectedOutIdx(selectedOutboundIndex);
+        setSelectedRetIdx(selectedReturnIndex);
+      }
+    }
+    previousLegacyVisibility.current = sidebarFilters.includeLegacyCarriers !== false;
+    previousVisibleFlights.current = comboFlights;
+  }, [
+    activeCabin,
+    activeDestination,
+    activeOrigin,
+    comboFlights,
+    comboReturnFlights,
+    departureDate,
+    fareType,
+    filteredFlights,
+    returnDate,
+    selectedAirlineFilter,
+    selectedOutIdx,
+    selectedRetIdx,
+    sidebarFilters.includeLegacyCarriers,
+  ]);
   const availableFareFlights = hasSearched ? filteredFlights : comboFlights;
   const cabinFareValues = Object.fromEntries(
     SUPPORTED_CABINS.map((cabin) => [
@@ -2015,6 +2076,21 @@ function SmartFareInnerApp() {
     outboundFlight: selectedOutboundFlight,
     availableOutboundFlights: availableFareFlights,
   });
+  const returnLegPricing = tripType === "round_trip"
+    ? getTripPricing({
+        origin: activeDestination,
+        destination: activeOrigin,
+        departureDate: returnDate,
+        cabin: activeCabin,
+        fareType,
+        adults: Math.max(0, Number(adults) || 0),
+        children: Math.max(0, Number(childrenPax) || 0),
+        infants: Math.max(0, Number(infantsPax) || 0),
+        airlineFilter: selectedAirlineFilter,
+        tripType: "one_way",
+        outboundFlight: selectedReturnFlight,
+      })
+    : null;
   const stickyFarePerAdult = tripType === "round_trip"
     ? tripPricing.roundTripPerAdult
     : oneWayPricing.outboundPerAdult;
@@ -2165,7 +2241,6 @@ function SmartFareInnerApp() {
     setFareNotice("");
   };
 
-  const lowestFare = sortedFlights.length > 0 ? Math.min(...sortedFlights.map((x) => Number(x.per_adult_inr))) : null;
   const isRoundTripBooking = Boolean(selectedFlight?.isRoundTrip);
   const bookingTotal = isRoundTripBooking
     ? tripPricing.grandTotal
@@ -2194,6 +2269,9 @@ function SmartFareInnerApp() {
   const activeFilterChips = [
     ...(sidebarFilters.nonStop ? [{ key: "nonStop", label: "Non Stop" }] : []),
     ...(sidebarFilters.oneStop ? [{ key: "oneStop", label: "1 Stop" }] : []),
+    ...(sidebarFilters.includeLegacyCarriers === false
+      ? [{ key: "includeLegacyCarriers", label: "Legacy carriers hidden" }]
+      : []),
     ...(sidebarFilters.hideNearby ? [{ key: "hideNearby", label: "Hide nearby airports" }] : []),
     ...(sidebarFilters.maxPrice < 42000
       ? [{ key: "maxPrice", label: `Up to ${formatINR(sidebarFilters.maxPrice)}` }]
@@ -2844,18 +2922,13 @@ function SmartFareInnerApp() {
                   aria-busy={searching}
                   className="sf-primary-action sf-search-submit btn-grad inline-flex items-center gap-2 cursor-pointer"
                 >
-                  {searching ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Plane className="h-5 w-5" aria-hidden="true" />}
-                  {searching ? "SEARCHING" : "SEARCH FLIGHTS"}
+                  <Plane className="h-5 w-5" aria-hidden="true" />
+                  SEARCH FLIGHTS
                 </button>
               </div>
             </form>
             )}
 
-            {searchError && !isSearchFormVisible && (
-              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
-                {searchError}
-              </div>
-            )}
             {metaNotice && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900" role="status">
                 {metaNotice}
@@ -2864,25 +2937,35 @@ function SmartFareInnerApp() {
 
             {hasSearched && (
               <section className="sf-results-top" aria-label="Flight search overview">
-                <CabinFareCards
-                  fares={cabinFareValues}
-                  activeCabin={activeCabin}
-                  onSelect={selectCabin}
-                />
-                {tripType === "round_trip" && (
-                  <DatePairCarousel
-                    pairs={datePairs}
-                    departureDate={departureDate}
-                    returnDate={returnDate}
-                    onSelect={selectDatePair}
+                {searching ? (
+                  <CabinFareSkeleton />
+                ) : (
+                  <CabinFareCards
+                    fares={cabinFareValues}
+                    activeCabin={activeCabin}
+                    onSelect={selectCabin}
                   />
                 )}
-                <FareInsightStrip
-                  points={fareHistoryPoints}
-                  currentFare={currentFareForHistory}
-                  onViewTrend={() => setActiveTab("trends")}
-                  onSetAlert={() => setFareAlertsOpen(true)}
-                />
+                {tripType === "round_trip" && (
+                  searching ? (
+                    <DatePairSkeleton />
+                  ) : (
+                    <DatePairCarousel
+                      pairs={datePairs}
+                      departureDate={departureDate}
+                      returnDate={returnDate}
+                      onSelect={selectDatePair}
+                    />
+                  )
+                )}
+                {!searching && (
+                  <FareInsightStrip
+                    points={fareHistoryPoints}
+                    currentFare={currentFareForHistory}
+                    onViewTrend={() => setActiveTab("trends")}
+                    onSetAlert={() => setFareAlertsOpen(true)}
+                  />
+                )}
                 <ResultsPageHeading
                   origin={cityNameFor(activeOrigin)}
                   destination={cityNameFor(activeDestination)}
@@ -3012,100 +3095,54 @@ function SmartFareInnerApp() {
                       </button>
                     </div>
                   )}
-                  <div className="sf-results-list space-y-3">
-                {searching && (
-                  <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-semibold text-sky-900" role="status">
-                    Fetching flights for {cityNameFor(activeOrigin)} → {cityNameFor(activeDestination)}…
-                  </p>
-                )}
-                {!searching && flights.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600" role="status">
-                    {searchError ? "Flight search did not complete. Review the error above and try again." : "No flights were returned for this search."}
-                  </p>
-                )}
-                {!searching && flights.length > 0 && sortedFlights.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600" role="status">
-                    No flights match these filters. Reset filters or widen your price, time, or stop limits.
-                  </p>
-                )}
-                <div className="sf-results-heading flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="sf-eyebrow">Your options</span>
-                    <h3 className="text-lg font-extrabold">Predicted Flights ({sortedFlights.length})</h3>
-                  </div>
-                  <span className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-                    Disruption risk scores are illustrative/assumed unless real DGCA data is supplied.
-                  </span>
-                </div>
-                {sortedFlights.map((f) => {
-                  return (
-                    <div
-                      key={f.flight_id}
-                      className="sf-flight-card bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                    >
-                      <div className="flex items-center gap-3">
-                        <AirlineLogo
-                          airline={f.airline}
-                          flightCode={f.flight_id}
-                          logoUrl={f.airline_logo || f.logo_url}
-                          size="large"
-                        />
-                        <div>
-                          <div className="font-extrabold text-slate-900">
-                            {f.airline.replace("_", " ")}{" "}
-                            {lowestFare === Number(f.per_adult_inr) && (
-                              <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                Best Fare
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-slate-500 font-mono">
-                            {f.flight_id} • {f.travel_class}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                        <span>{cityNameFor(f.source_city)}</span>
-                        <span className="text-sky-600">→</span>
-                        <span>{cityNameFor(f.destination_city)}</span>
-                        <span className="text-xs text-slate-400 font-normal">
-                          • {f.stops_num === 0 ? "Non-stop" : f.stops_num + " stop"} • <Clock className="w-3 h-3 inline" />{" "}
-                          {f.duration_hrs}h
-                        </span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <RiskBadge
-                          level={f.disruption?.risk_level || "Moderate"}
-                          score={f.disruption?.disruption_risk_score ?? 0.22}
-                        />
-                        <div className="text-xs text-slate-400">
-                          Illustrative delay ~{f.disruption?.avg_delay_mins_illustrative ?? 25}m • Cancel{" "}
-                          {f.disruption?.cancel_rate_pct_illustrative ?? 1.8}%
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between lg:justify-end gap-4">
-                        <div className="sf-flight-price text-xl font-black text-slate-900">
-                          {formatINR(Number(f.per_adult_inr))}
-                        </div>
-                        <button
-                          onClick={() => {
-                            setSelectedFlight(f);
-                            setBookingStatus("");
-                          }}
-                          className="sf-secondary-action px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer"
-                        >
-                          Book Now
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-                  </div>
-                  {tripType === "round_trip" && comboFlights.length > 0 && (
-                    <>
+                  <div className="sf-results-list">
+                    {searching && (
+                      <FlightResultsSkeleton
+                        roundTrip={tripType === "round_trip"}
+                      />
+                    )}
+                    {!searching && searchError && (
+                      <FlightSearchError
+                        message={searchError}
+                        status={searchErrorStatus}
+                        onRetry={() => runSearch(searchForm, { departureDate, returnDate })}
+                      />
+                    )}
+                    {!searching && !searchError && flights.length === 0 && (
+                      <FlightSearchEmpty
+                        noResults
+                        activeFilters={[]}
+                        onEdit={() => setIsSearchEditing(true)}
+                      />
+                    )}
+                    {!searching && !searchError && flights.length > 0 && sortedFlights.length === 0 && (
+                      <FlightSearchEmpty
+                        noResults={false}
+                        activeFilters={activeFilterChips}
+                        onReset={() => filterActionsRef.current.reset()}
+                        nearbyAvailable={datePairs.some(
+                          (pair) =>
+                            pair.departureDate !== departureDate ||
+                            pair.returnDate !== returnDate,
+                        )}
+                        onTryNearby={() => {
+                          const cheapestOtherPair = datePairs
+                            .filter(
+                              (pair) =>
+                                pair.departureDate !== departureDate ||
+                                pair.returnDate !== returnDate,
+                            )
+                            .sort((left, right) => left.fare - right.fare)[0];
+                          if (cheapestOtherPair) {
+                            selectDatePair(
+                              cheapestOtherPair.departureDate,
+                              cheapestOtherPair.returnDate,
+                            );
+                          }
+                        }}
+                      />
+                    )}
+                    {!searching && !searchError && sortedFlights.length > 0 && tripType === "round_trip" && (
                       <RoundTripComparisonBoard
                         fromCode={activeOrigin}
                         toCode={activeDestination}
@@ -3122,6 +3159,93 @@ function SmartFareInnerApp() {
                         onSelectOutbound={setSelectedOutIdx}
                         onSelectReturn={setSelectedRetIdx}
                       />
+                    )}
+                    {!searching && !searchError && sortedFlights.length > 0 && tripType !== "round_trip" && (
+                      <>
+                        <div className="sf-leg-list sf-one-way-list">
+                          <div className="sf-leg-heading">
+                            <div className="sf-leg-heading-route">
+                              <strong>{cityNameFor(activeOrigin)} → {cityNameFor(activeDestination)}</strong>
+                              <span className="sf-leg-heading-date">{formatWeekdayDate(departureDate)}</span>
+                            </div>
+                          </div>
+                          <LegSortControls
+                            sortBy={oneWaySort.key}
+                            direction={oneWaySort.direction}
+                            onSortChange={(key) => setOneWaySort((sort) => ({
+                              key,
+                              direction: key === sort.key ? (sort.direction === "asc" ? "desc" : "asc") : "asc",
+                            }))}
+                          />
+                          <div className="sf-flight-leg-list" role="radiogroup" aria-label="Departure flights">
+                            {[...filteredFlights]
+                              .map((flight, index) => ({ flight, index }))
+                              .sort((left, right) => {
+                                const valueFor = (flight) => {
+                                  if (oneWaySort.key === "departure") return flightTimeInHours(flight.departure_time) ?? 24;
+                                  if (oneWaySort.key === "arrival") return flightTimeInHours(flight.arrival_time) ?? 24;
+                                  if (oneWaySort.key === "duration") return flightDurationInHours(flight) ?? Number.POSITIVE_INFINITY;
+                                  return Number(flight.per_adult_inr);
+                                };
+                                const direction = oneWaySort.direction === "asc" ? 1 : -1;
+                                return (valueFor(left.flight) - valueFor(right.flight)) * direction || left.index - right.index;
+                              })
+                              .map(({ flight, index }) => {
+                                const sourceCode = flightEndpointCode(flight, "source") || activeOrigin;
+                                const destinationCode = flightEndpointCode(flight, "destination") || activeDestination;
+                                const sourceAirport = INDIAN_AIRPORTS.find((airport) => airport.iata === sourceCode);
+                                const destinationAirport = INDIAN_AIRPORTS.find((airport) => airport.iata === destinationCode);
+                                const airline = String(flight.airline || "Unknown").replace(/_/g, " ");
+                                const flightNumber = String(flight.flight_id || flight.flight_number || "Flight");
+                                return (
+                                  <FlightLegCard
+                                    key={flight.flight_id || flightNumber}
+                                    flight={flight}
+                                    airline={airline}
+                                    flightNumber={flightNumber}
+                                    sourceCode={sourceCode}
+                                    destinationCode={destinationCode}
+                                    sourceName={cityNameFor(sourceCode)}
+                                    destinationName={cityNameFor(destinationCode)}
+                                    sourceAirportName={sourceAirport?.name}
+                                    destinationAirportName={destinationAirport?.name}
+                                    farePerAdult={flight.per_adult_inr}
+                                    fareBreakdown={flight.fare_breakdown || flight.breakdown || []}
+                                    fareTotal={flight.predicted_fare_inr}
+                                    cabin={activeCabin}
+                                    selected={index === selectedOutIdx}
+                                    expanded={openOneWayDetails === flightNumber}
+                                    onSelect={() => setSelectedOutIdx(index)}
+                                    onToggleDetails={() => setOpenOneWayDetails((current) => current === flightNumber ? null : flightNumber)}
+                                    cardRef={(node) => {
+                                      if (node) node.dataset.flightIndex = String(index);
+                                    }}
+                                    onKeyDown={(event) => {
+                                      if (event.key === " " || event.key === "Enter") {
+                                        event.preventDefault();
+                                        setSelectedOutIdx(index);
+                                        return;
+                                      }
+                                      if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) return;
+                                      event.preventDefault();
+                                      const group = event.currentTarget.closest('[role="radiogroup"]');
+                                      const cards = Array.from(group?.querySelectorAll('[role="radio"]') || []);
+                                      if (!cards.length) return;
+                                      const increment = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+                                      const nextPosition = (cards.indexOf(event.currentTarget) + increment + cards.length) % cards.length;
+                                      cards[nextPosition].focus();
+                                      setSelectedOutIdx(Number(cards[nextPosition].dataset.flightIndex));
+                                    }}
+                                  />
+                                );
+                              })}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {tripType === "round_trip" && comboFlights.length > 0 && (
+                    <>
                       <div className="sf-price-intelligence rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -3500,61 +3624,46 @@ function SmartFareInnerApp() {
       )}
       {/* Sticky fare bar */}
       {activeTab === "search" && hasSearched && selectedOutboundFlight && (tripType !== "round_trip" || selectedReturnFlight) && (
-      <div className="sf-sticky-bar fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur shadow-2xl" role="region" aria-label={`Current ${tripType === "round_trip" ? "round-trip" : "one-way"} fare`}>
-        <div className="sf-sticky-content page-container py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="rounded-lg bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 text-xs font-extrabold">
-              {tripType === "round_trip" ? "ROUND-TRIP COMBO" : "ONE-WAY FARE"}
-            </span>
-            <div>
-              <p className="sf-sticky-total text-xs sm:text-sm font-extrabold text-slate-900">
-                <span className="sf-sticky-route">{activeOrigin} → {activeDestination}</span>
-                <span className="sf-sticky-per-adult">{formatINR(stickyFarePerAdult)} /adult</span>
-                <span className="sf-sticky-grand-total"><small>Total</small> {formatINR(stickyFareTotal)}</span>
-              </p>
-              <p className="text-xs text-slate-600">
-                {passengers} Pax ({fareType}, {activeCabin}) &bull; Depart: {departureDate}{tripType === "round_trip" ? ` · Return: ${returnDate}` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleTogglePriceLock}
-              aria-pressed={priceLocked}
-              className={
-                priceLocked
-                  ? "rounded-xl border border-emerald-400 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 text-xs sm:text-sm shadow cursor-pointer transition"
-                  : "rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold px-4 py-2.5 text-xs sm:text-sm cursor-pointer transition"
-              }
-            >
-              {priceLocked ? `PRICE LOCKED (${formattedLockTimer}) ✓` : "LOCK PRICE"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (fareValidationError) {
-                  setFareNotice(fareValidationError);
-                  return;
-                }
-                setSelectedFlight(
-                  tripType === "round_trip"
-                    ? {
-                        airline: "SmartFare_RoundTrip",
-                        source_city: activeOrigin,
-                        destination_city: activeDestination,
-                        isRoundTrip: true,
-                      }
-                    : selectedOutboundFlight,
-                );
-              }}
-              className="sf-book-now rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold px-5 py-2.5 text-xs sm:text-sm shadow cursor-pointer"
-            >
-              BOOK NOW
-            </button>
-          </div>
-        </div>
-      </div>
+        <StickyFareBar
+          key={tripType}
+          tripType={tripType}
+          selectedOutboundFlight={selectedOutboundFlight}
+          selectedReturnFlight={tripType === "round_trip" ? selectedReturnFlight : null}
+          origin={activeOrigin}
+          destination={activeDestination}
+          originName={cityNameFor(activeOrigin)}
+          destinationName={cityNameFor(activeDestination)}
+          departurePerAdult={oneWayPricing.outboundPerAdult}
+          returnPerAdult={returnLegPricing?.outboundPerAdult || 0}
+          totalPerAdult={stickyFarePerAdult}
+          grandTotal={stickyFareTotal}
+          passengerCount={passengers}
+          cabin={activeCabin}
+          fareBreakdown={oneWayPricing.breakdown}
+          returnFareBreakdown={returnLegPricing?.breakdown || []}
+          departureTotal={oneWayPricing.grandTotal}
+          returnTotal={returnLegPricing?.grandTotal || 0}
+          priceLocked={priceLocked}
+          formattedLockTimer={formattedLockTimer}
+          disabled={searching}
+          onTogglePriceLock={handleTogglePriceLock}
+          onBookNow={() => {
+            if (fareValidationError) {
+              setFareNotice(fareValidationError);
+              return;
+            }
+            setSelectedFlight(
+              tripType === "round_trip"
+                ? {
+                    airline: "SmartFare_RoundTrip",
+                    source_city: activeOrigin,
+                    destination_city: activeDestination,
+                    isRoundTrip: true,
+                  }
+                : selectedOutboundFlight,
+            );
+          }}
+        />
       )}
     </main>
 

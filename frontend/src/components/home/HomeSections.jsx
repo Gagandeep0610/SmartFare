@@ -506,6 +506,7 @@ export function FlightsFromCitySection({
                 />
                 <span className="sf-city-route-copy">
                   <strong>{cityNameFor(route.from)}</strong>
+                  <span className="sf-city-route-trip-type">One-way</span>
                   <span className="sf-city-route-fare">
                     <HomeFare entry={entry} prefix="From " /> /adult
                   </span>

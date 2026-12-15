@@ -1,8 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AirportCombobox from "./components/AirportCombobox.jsx";
-import FareAlertPanel from "./components/FareAlertPanel.jsx";
-import FAQSection from "./components/FAQSection.jsx";
-import FareHistoryModal from "./components/FareHistoryModal.jsx";
 import CabinFareCards from "./components/results/CabinFareCards.jsx";
 import DatePairCarousel from "./components/results/DatePairCarousel.jsx";
 import FareInsightStrip from "./components/results/FareInsightStrip.jsx";
@@ -36,12 +33,7 @@ import { INDIAN_AIRPORTS } from "./js/data/airports.js";
 import {
   Plane,
   ShieldAlert,
-  LogIn,
-  UserPlus,
   LogOut,
-  CheckCircle2,
-  XCircle,
-  Download,
   Scale,
   ArrowLeftRight,
   Clock,
@@ -55,18 +47,29 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
 import { apiRequest, downloadBookingPdf } from "./api";
 import { formatINR, getDaysUntilDeparture, getTripPricing } from "./fare/fareEngine.js";
 import HeroBackground from "./components/media/HeroBackground.jsx";
+import {
+  ChartLoadingFallback,
+  FAQLoadingFallback,
+  ModalLoadingFallback,
+  PageLoadingFallback,
+} from "./components/ui/LoadingFallbacks.jsx";
+import "./components/ui/modal-shell.css";
+import "./components/ui/ui.css";
+
+const loadFareAlerts = () => import("./components/FareAlertPanel.jsx");
+const loadFareHistory = () => import("./components/FareHistoryModal.jsx");
+const loadBookingModal = () => import("./components/booking/BookingModal.jsx");
+const FareAlertPanel = lazy(loadFareAlerts);
+const FareHistoryModal = lazy(loadFareHistory);
+const BookingModal = lazy(loadBookingModal);
+const FareTrajectoryChart = lazy(() => import("./components/ui/FareTrajectoryChart.jsx"));
+const FAQSection = lazy(() => import("./components/FAQSection.jsx"));
+const DgcaPage = lazy(() => import("./components/ui/DgcaPage.jsx"));
+const MyTripsPage = lazy(() => import("./components/ui/MyTripsPage.jsx"));
+const SignInPage = lazy(() => import("./components/ui/SignInPage.jsx"));
 
 const CITY_NAME_BY_IATA = Object.freeze(
   Object.fromEntries(INDIAN_AIRPORTS.map(({ iata, city }) => [iata, city])),
@@ -1281,6 +1284,7 @@ function SmartFareInnerApp() {
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [authMsg, setAuthMsg] = useState("");
   const [authError, setAuthError] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [tripType, setTripType] = useState("one_way");
   const [departureDate, setDepartureDate] = useState(() => addDaysIso(7));
@@ -1376,6 +1380,8 @@ function SmartFareInnerApp() {
   }, [isHeaderScrolled, activeTab, hasSearched]);
 
   const [selectedFlight, setSelectedFlight] = useState(null);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingConfirmation, setBookingConfirmation] = useState(null);
   const [fareType] = useState("Regular");
   const [adults, setAdults] = useState(1);
   const [childrenPax, setChildrenPax] = useState(0);
@@ -1409,7 +1415,28 @@ function SmartFareInnerApp() {
   const [fareNotice, setFareNotice] = useState("");
   const priceLocked = Boolean(fareLockRecord && Date.now() < fareLockRecord.expiresAt);
   const [fareAlertsOpen, setFareAlertsOpen] = useState(false);
-  const closeFareHistory = useCallback(() => setActiveTab("search"), [setActiveTab]);
+  const [fareHistoryOpen, setFareHistoryOpen] = useState(false);
+  const closeFareHistory = useCallback(() => {
+    setFareHistoryOpen(false);
+    if (activeTab === "trends") setActiveTab("search");
+  }, [activeTab, setActiveTab]);
+  const openFareHistory = useCallback(() => setFareHistoryOpen(true), [setFareHistoryOpen]);
+  const openFareAlerts = useCallback(() => setFareAlertsOpen(true), [setFareAlertsOpen]);
+  const prefetchFareHistory = useCallback(() => {
+    loadFareHistory().catch((error) => console.error("Fare History prefetch failed.", error));
+  }, []);
+  const prefetchBookingModal = useCallback(() => {
+    loadBookingModal().catch((error) => console.error("Booking modal prefetch failed.", error));
+  }, []);
+  const closeBookingModal = useCallback(() => {
+    setSelectedFlight(null);
+    setBookingConfirmation(null);
+  }, [setSelectedFlight, setBookingConfirmation]);
+  const viewMyTrips = useCallback(() => {
+    setSelectedFlight(null);
+    setBookingConfirmation(null);
+    setActiveTab("bookings");
+  }, [setActiveTab, setSelectedFlight, setBookingConfirmation]);
   const [passengerForm, setPassengerForm] = useState({ passenger_name: "", passenger_email: "" });
   const [bookingStatus, setBookingStatus] = useState("");
   const [bookings, setBookings] = useState([]);
@@ -1417,14 +1444,6 @@ function SmartFareInnerApp() {
 
   const [smsAlert, setSmsAlert] = useState(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  useEffect(() => {
-    if (!selectedFlight) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") setSelectedFlight(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedFlight]);
 
   useEffect(() => {
     if (!travellerPopoverOpen) return undefined;
@@ -1783,10 +1802,10 @@ function SmartFareInnerApp() {
       return;
     }
     if (destinationName === "trends") setActiveTab("trends");
-    if (destinationName === "alerts") setFareAlertsOpen(true);
+    if (destinationName === "alerts") openFareAlerts();
     if (destinationName === "dgca") setActiveTab("dgca");
     if (destinationName === "trips") setActiveTab("bookings");
-  }, [setActiveTab]);
+  }, [openFareAlerts, setActiveTab]);
 
   const handleFooterFaq = useCallback((questionId) => {
     setActiveTab("search");
@@ -1914,6 +1933,7 @@ function SmartFareInnerApp() {
     e.preventDefault();
     setAuthError("");
     setAuthMsg("");
+    setAuthSubmitting(true);
     try {
       const ep = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const body = authMode === "login" ? { email: authForm.email, password: authForm.password } : authForm;
@@ -1926,6 +1946,8 @@ function SmartFareInnerApp() {
       setActiveTab("search");
     } catch (err) {
       setAuthError(err.message);
+    } finally {
+      setAuthSubmitting(false);
     }
   }
 
@@ -1951,6 +1973,7 @@ function SmartFareInnerApp() {
       return;
     }
     if (!selectedFlight) return;
+    setBookingSubmitting(true);
     try {
       const created = await apiRequest("/api/bookings", {
         method: "POST",
@@ -1971,6 +1994,27 @@ function SmartFareInnerApp() {
         },
       });
       setBookingStatus("Booking Confirmed! PNR: " + created.pnr);
+      setBookingConfirmation({
+        booking: created,
+        legs: [
+          {
+            flight: selectedOutboundFlight,
+            date: departureDate,
+            perAdultFare: oneWayPricing.outboundPerAdult,
+          },
+          ...(isRoundTripBooking && selectedReturnFlight
+            ? [{
+                flight: selectedReturnFlight,
+                date: returnDate,
+                perAdultFare: returnLegPricing?.outboundPerAdult || 0,
+              }]
+            : []),
+        ],
+        total: bookingTotal,
+        passengerCount: passengers,
+        passengerName: passengerForm.passenger_name,
+        cabin: activeCabin,
+      });
       const pdfUrl = (import.meta.env.VITE_API_BASE && /^https?:\/\//.test(import.meta.env.VITE_API_BASE) ? import.meta.env.VITE_API_BASE.replace(/\/$/, "") : "https://smartfare-vn3w.onrender.com") + "/api/bookings/" + encodeURIComponent(created.pnr) + "/procedures-pdf";
       setSmsAlert({
         pnr: created.pnr,
@@ -1979,11 +2023,11 @@ function SmartFareInnerApp() {
         smsText: "SmartFare SMS: Booking " + created.pnr + " confirmed for " + departureDate + " (" + cityNameFor(selectedFlight.source_city) + " → " + cityNameFor(selectedFlight.destination_city) + "). Reach airport 2.5 hrs early. Airport Procedures PDF: " + pdfUrl,
         pdfUrl,
       });
-      setSelectedFlight(null);
       await fetchBookings(token);
-      setActiveTab("bookings");
     } catch (err) {
       setBookingStatus("Error: " + err.message);
+    } finally {
+      setBookingSubmitting(false);
     }
   }
 
@@ -2225,6 +2269,16 @@ function SmartFareInnerApp() {
     ? null
     : pricingFlights[selectedOutIdx] || pricingFlights[0];
   const selectedReturnFlight = comboReturnFlights[selectedRetIdx] || comboReturnFlights[0];
+  const selectedOutboundFlightId = selectedOutboundFlight?.flight_id;
+  const selectedReturnFlightId = selectedReturnFlight?.flight_id;
+  useEffect(() => {
+    if (hasSearched && selectedOutboundFlightId) prefetchBookingModal();
+  }, [
+    hasSearched,
+    prefetchBookingModal,
+    selectedOutboundFlightId,
+    selectedReturnFlightId,
+  ]);
   const tripPricing = getTripPricing({
     origin: activeOrigin,
     destination: activeDestination,
@@ -2578,7 +2632,7 @@ function SmartFareInnerApp() {
       label: "Price Alerts",
       tab: "alerts",
       icon: BellRing,
-      action: () => setFareAlertsOpen(true),
+      action: openFareAlerts,
     },
     { label: "DGCA Rights", tab: "dgca", icon: Scale, action: () => setActiveTab("dgca") },
     {
@@ -2800,7 +2854,7 @@ function SmartFareInnerApp() {
               <span>SMS Dispatch & Airport Procedures PDF Ready (PNR: {smsAlert.pnr})</span>
               <button type="button" onClick={() => setSmsAlert(null)} className="text-xs underline cursor-pointer">Close</button>
             </div>
-            <p className="text-slate-700 font-mono text-xs bg-white p-2.5 rounded-xl border border-sky-100">{smsAlert.smsText}</p>
+            <p className="text-slate-700 font-mono text-xs bg-white p-2.5 rounded-xl border border-sky-100 break-words">{smsAlert.smsText}</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600">Travel Date: <strong>{smsAlert.travelDate}</strong> • {smsAlert.reachBy}</span>
               <a
@@ -2814,8 +2868,8 @@ function SmartFareInnerApp() {
             </div>
           </div>
         )}
-        {bookingStatus && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold flex justify-between items-center shadow-xs">
+        {bookingStatus && !selectedFlight && (
+          <div className={`p-4 rounded-2xl text-sm font-semibold flex justify-between items-center shadow-xs ${bookingStatus.startsWith("Error: ") ? "bg-rose-50 border border-rose-200 text-rose-900" : "bg-emerald-50 border border-emerald-200 text-emerald-900"}`}>
             <span>{bookingStatus}</span>
             <button onClick={() => setBookingStatus("")} className="text-xs underline">
               Dismiss
@@ -3169,11 +3223,16 @@ function SmartFareInnerApp() {
                       <span>Set a target fare for this route and we will watch it.</span>
                     </div>
                     <div className="sf-quick-action-buttons">
-                      <button type="button" onClick={() => setFareAlertsOpen(true)}>
+                            <button type="button" onClick={openFareAlerts}>
                         <BellRing aria-hidden="true" />
                         Set fare alert
                       </button>
-                      <button type="button" onClick={() => setActiveTab("trends")}>
+                            <button
+                              type="button"
+                              onClick={openFareHistory}
+                              onMouseEnter={prefetchFareHistory}
+                              onFocus={prefetchFareHistory}
+                            >
                         <History aria-hidden="true" />
                         Fare history
                       </button>
@@ -3236,8 +3295,8 @@ function SmartFareInnerApp() {
                   <FareInsightStrip
                     points={fareHistoryPoints}
                     currentFare={currentFareForHistory}
-                    onViewTrend={() => setActiveTab("trends")}
-                    onSetAlert={() => setFareAlertsOpen(true)}
+                    onViewTrend={openFareHistory}
+                    onSetAlert={openFareAlerts}
                   />
                 )}
                 <ResultsPageHeading
@@ -3300,17 +3359,9 @@ function SmartFareInnerApp() {
                     Fare Trajectory ({cityNameFor(searchForm.source_city)} → {cityNameFor(searchForm.destination_city)})
                   </h3>
                 </div>
-                <div className="h-60 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trajectory}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="days_left" tickFormatter={(d) => d + "d"} stroke="#64748b" fontSize={12} />
-                      <YAxis tickFormatter={formatINR} stroke="#64748b" fontSize={12} width={76} />
-                      <Tooltip formatter={(val) => [formatINR(val), "Predicted Fare"]} />
-                      <Area type="monotone" dataKey="predicted_fare_inr" stroke="#0284c7" strokeWidth={2.5} fill="#bae6fd" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
+                <Suspense fallback={<ChartLoadingFallback />}>
+                  <FareTrajectoryChart trajectory={trajectory} />
+                </Suspense>
               </div>
             )}
 
@@ -3582,220 +3633,82 @@ function SmartFareInnerApp() {
         )}
 
         {activeTab === "dgca" && (
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-5">
-            {dgcaError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{dgcaError}</p>}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="sf-field-group">
-                <span className="sf-field-label">Disruption type</span>
-                <select
-                  value={dgcaScenario}
-                  onChange={(e) => setDgcaScenario(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"
-                >
-                  <option value="delay">Flight Delay</option>
-                  <option value="cancellation">Flight Cancellation</option>
-                  <option value="denied_boarding">Denied Boarding (Overbooking)</option>
-                </select>
-              </label>
-              <label className="sf-field-group">
-                <span className="sf-field-label">Delay (hours)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={48}
-                  step={0.5}
-                  value={delayHours}
-                  onChange={(e) => setDelayHours(Number(e.target.value))}
-                  className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold"
-                />
-              </label>
-            </div>
-            {dgcaInfo && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                  <h3 className="font-extrabold mb-2">Passenger Rights - {dgcaInfo.scenario}</h3>
-                  <ul className="list-disc pl-5 space-y-1.5 text-sm">
-                    {(dgcaInfo.passenger_rights || []).map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200">
-                  <h3 className="font-extrabold mb-2">Action Steps</h3>
-                  <ol className="list-decimal pl-5 space-y-1.5 text-sm">
-                    {(dgcaInfo.action_steps || []).map((s, i) => (
-                      <li key={i}>{s}</li>
-                    ))}
-                  </ol>
-                </div>
-                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 p-3 rounded-2xl">
-                  {dgcaInfo.disclaimer}
-                </p>
-              </div>
-            )}
-          </div>
+          <Suspense fallback={<PageLoadingFallback label="Loading DGCA guidance" />}>
+            <DgcaPage
+              error={dgcaError}
+              scenario={dgcaScenario}
+              onScenarioChange={setDgcaScenario}
+              delayHours={delayHours}
+              onDelayHoursChange={setDelayHours}
+              guidance={dgcaInfo}
+            />
+          </Suspense>
         )}
 
         {activeTab === "bookings" && (
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-            {bookingsError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{bookingsError}</p>}
-            {!token && (
-              <button onClick={() => setActiveTab("auth")} className="text-sm text-sky-600 font-bold underline">
-                Sign in to view bookings
-              </button>
-            )}
-            {token && bookings.length === 0 && <p className="text-sm text-slate-500">No bookings yet.</p>}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {bookings.map((b) => (
-                <div key={b.pnr} className="rounded-2xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-900 text-white px-4 py-2.5 flex justify-between text-xs font-mono">
-                    <span>{b.airline.replace("_", " ")}</span>
-                    <span>PNR: {b.pnr}</span>
-                  </div>
-                  <div className="p-4 space-y-3">
-                    <div className="font-extrabold text-base">
-                      {cityNameFor(b.source_city)} → {cityNameFor(b.destination_city)} •{" "}
-                      <span className="text-sky-700">{formatINR(Number(b.predicted_fare_inr))}</span>
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {b.passenger_name} • {b.travel_class}
-                    </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                      <span
-                        className={
-                          "inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold " +
-                          (b.status === "CONFIRMED" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")
-                        }
-                      >
-                        {b.status === "CONFIRMED" ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        {b.status}
-                      </span>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleDownloadBookingPdf(b.pnr)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          PDF
-                        </button>
-                        {b.status === "CONFIRMED" && (
-                          <button
-                            onClick={() => handleCancelBooking(b.pnr)}
-                            className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <Suspense fallback={<PageLoadingFallback label="Loading My Trips" />}>
+            <MyTripsPage
+              bookings={bookings}
+              error={bookingsError}
+              hasToken={Boolean(token)}
+              onSignIn={() => setActiveTab("auth")}
+              onDownloadPdf={handleDownloadBookingPdf}
+              onCancel={handleCancelBooking}
+              cityNameFor={cityNameFor}
+              airportCodeFor={normalizeAirportCode}
+            />
+          </Suspense>
         )}
 
         {activeTab === "auth" && (
-          <div className="max-w-md mx-auto bg-white p-6 rounded-3xl border border-slate-200 shadow-lg space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  setAuthMode("login");
-                  setAuthError("");
-                }}
-                className={
-                  "py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 " +
-                  (authMode === "login" ? "bg-slate-900 text-white" : "bg-slate-100")
-                }
-              >
-                <LogIn className="w-4 h-4" />
-                Login
-              </button>
-              <button
-                onClick={() => {
-                  setAuthMode("register");
-                  setAuthError("");
-                }}
-                className={
-                  "py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 " +
-                  (authMode === "register" ? "bg-slate-900 text-white" : "bg-slate-100")
-                }
-              >
-                <UserPlus className="w-4 h-4" />
-                Register
-              </button>
-            </div>
-            {authError && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{authError}</p>}
-            {authMsg && <p className="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl">{authMsg}</p>}
-            <form onSubmit={handleAuthSubmit} className="space-y-3">
-              {authMode === "register" && (
-                <input
-                  type="text"
-                  required
-                  placeholder="Full Name"
-                  value={authForm.name}
-                  onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                />
-              )}
-              <input
-                type="email"
-                required
-                placeholder="Email Address"
-                value={authForm.email}
-                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="Password (min 6 chars)"
-                value={authForm.password}
-                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl text-sm cursor-pointer"
-              >
-                {authMode === "login" ? "Sign In" : "Create Account"}
-              </button>
-            </form>
-          </div>
+          <Suspense fallback={<PageLoadingFallback label="Loading sign-in" />}>
+            <SignInPage
+              authMode={authMode}
+              onModeChange={(mode) => {
+                setAuthMode(mode);
+                setAuthError("");
+                setAuthMsg("");
+              }}
+              authForm={authForm}
+              onFormChange={setAuthForm}
+              authError={authError}
+              authMessage={authMsg}
+              isSubmitting={authSubmitting}
+              onSubmit={handleAuthSubmit}
+            />
+          </Suspense>
         )}
         {activeTab === "search" && (
           <section className="sf-search-support" aria-label="More search tools and travel information">
             {!hasSearched && (
-              <FAQSection
-                key={faqResetKey}
-                openQuestionId={faqOpenQuestion}
-                onOpenQuestionChange={setFaqOpenQuestion}
-              />
+              <Suspense fallback={<FAQLoadingFallback />}>
+                <FAQSection
+                  key={faqResetKey}
+                  openQuestionId={faqOpenQuestion}
+                  onOpenQuestionChange={setFaqOpenQuestion}
+                />
+              </Suspense>
             )}
           </section>
         )}
-        {activeTab === "trends" && (
-          <FareHistoryModal
-            open
-            embedded
-            onClose={closeFareHistory}
-            points={fareHistoryPoints}
-            origin={activeOrigin}
-            destination={activeDestination}
-            cityNames={CITY_NAME_BY_IATA}
-            airline={searchForm?.airline_filter || "ALL"}
-            tripType={tripType}
-            departureDate={departureDate}
-            returnDate={returnDate}
-            cabin={activeCabin}
-            fareType={fareType}
-            currentFare={fareAlertPricing.currentCheapestFare}
-          />
+        {(activeTab === "trends" || fareHistoryOpen) && (
+          <Suspense fallback={<ModalLoadingFallback maxWidth={960} label="Loading fare history" />}>
+            <FareHistoryModal
+              open
+              onClose={closeFareHistory}
+              points={fareHistoryPoints}
+              origin={activeOrigin}
+              destination={activeDestination}
+              cityNames={CITY_NAME_BY_IATA}
+              airline={searchForm?.airline_filter || "ALL"}
+              tripType={tripType}
+              departureDate={departureDate}
+              returnDate={returnDate}
+              cabin={activeCabin}
+              fareType={fareType}
+              currentFare={fareAlertPricing.currentCheapestFare}
+            />
+          </Suspense>
         )}
       {(fareValidationError || fareNotice) && (
         <div className="sf-fare-notice fixed right-4 sm:right-6 z-40 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 shadow-xl text-xs text-amber-950 flex items-center gap-2.5 max-w-sm" role="status" aria-live="polite">
@@ -3849,6 +3762,8 @@ function SmartFareInnerApp() {
               setFareNotice(fareValidationError);
               return;
             }
+            setBookingStatus("");
+            setBookingConfirmation(null);
             setSelectedFlight(
               tripType === "round_trip"
                 ? {
@@ -3865,64 +3780,36 @@ function SmartFareInnerApp() {
     </main>
 
       {selectedFlight && (
-        <div
-          className="sf-modal-backdrop fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setSelectedFlight(null);
-          }}
-        >
-          <section className="sf-modal-card bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title">
-            <div className="flex justify-between items-center">
-              <h3 id="booking-modal-title" className="text-base font-extrabold">
-                {selectedFlight.airline.replace("_", " ")} &bull; {cityNameFor(selectedFlight.source_city)} to{" "}
-                {cityNameFor(selectedFlight.destination_city)} &bull; {formatINR(bookingTotal)}
-              </h3>
-              <button type="button" aria-label="Close booking details" onClick={() => setSelectedFlight(null)}>
-                <X className="w-5 h-5 text-slate-500" />
-              </button>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
-              <div className="flex justify-between text-slate-600">
-                <span>Per Adult Fare</span>
-                <span className="font-semibold text-slate-900">{formatINR(bookingPerAdult)}</span>
-              </div>
-              {bookingBreakdown.map((row) => (
-                <div key={row.label} className="flex justify-between text-slate-600">
-                  <span>{row.label}</span>
-                  <span className="font-semibold text-slate-800">{formatINR(Number(row.amount || 0))}</span>
-                </div>
-              ))}
-              <div className="border-t border-slate-200 pt-1.5 flex justify-between font-extrabold text-sm text-slate-900">
-                <span>Grand Total ({passengers} Pax)</span>
-                <span>{formatINR(bookingTotal)}</span>
-              </div>
-            </div>
-            <form onSubmit={handleConfirmBooking} className="space-y-3">
-              <input
-                type="text"
-                required
-                placeholder="Passenger Full Name"
-                value={passengerForm.passenger_name}
-                onChange={(e) => setPassengerForm({ ...passengerForm, passenger_name: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-              <input
-                type="email"
-                required
-                placeholder="Passenger Email"
-                value={passengerForm.passenger_email}
-                onChange={(e) => setPassengerForm({ ...passengerForm, passenger_email: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm cursor-pointer"
-              >
-                Confirm & Generate PNR
-              </button>
-            </form>
-          </section>
-        </div>
+        <Suspense fallback={<ModalLoadingFallback maxWidth={960} label="Loading booking form" />}>
+          <BookingModal
+            onClose={closeBookingModal}
+            onSubmit={handleConfirmBooking}
+            onViewTrips={viewMyTrips}
+            confirmation={bookingConfirmation}
+            originName={cityNameFor(activeOrigin)}
+            destinationName={cityNameFor(activeDestination)}
+            departureDate={departureDate}
+            returnDate={returnDate}
+            isRoundTrip={isRoundTripBooking}
+            selectedOutboundFlight={isRoundTripBooking ? selectedOutboundFlight : selectedFlight}
+            selectedReturnFlight={isRoundTripBooking ? selectedReturnFlight : null}
+            departureFare={oneWayPricing.outboundPerAdult}
+            returnFare={returnLegPricing?.outboundPerAdult || 0}
+            bookingBreakdown={bookingBreakdown}
+            bookingPerAdult={bookingPerAdult}
+            bookingTotal={bookingTotal}
+            passengerCount={passengers}
+            cabin={activeCabin}
+            fareLocked={priceLocked}
+            lockTimer={formattedLockTimer}
+            passengerForm={passengerForm}
+            onPassengerFormChange={setPassengerForm}
+            error={bookingStatus.startsWith("Error: ") ? bookingStatus.slice(7) : ""}
+            isSubmitting={bookingSubmitting}
+            cityNameFor={cityNameFor}
+            airportCodeFor={normalizeAirportCode}
+          />
+        </Suspense>
       )}
 
       <HomeFooter
@@ -3935,21 +3822,25 @@ function SmartFareInnerApp() {
         onNavigate={handleFooterNavigate}
         onOpenFaq={handleFooterFaq}
       />
-      <FareAlertPanel
-        open={fareAlertsOpen}
-        onOpenChange={setFareAlertsOpen}
-        origin={activeOrigin}
-        destination={activeDestination}
-        cityNames={CITY_NAME_BY_IATA}
-        airline={searchForm?.airline_filter || "ALL"}
-        tripType={tripType}
-        departureDate={departureDate}
-        returnDate={returnDate}
-        cabin={activeCabin}
-        fareType={fareType}
-        currentFare={fareAlertPricing.currentCheapestFare}
-        currentFareLabel="Cheapest fare right now"
-      />
+      {(hasSearched || fareAlertsOpen) && (
+        <Suspense fallback={fareAlertsOpen ? <ModalLoadingFallback maxWidth={720} label="Loading fare alerts" /> : null}>
+          <FareAlertPanel
+            open={fareAlertsOpen}
+            onOpenChange={setFareAlertsOpen}
+            origin={activeOrigin}
+            destination={activeDestination}
+            cityNames={CITY_NAME_BY_IATA}
+            airline={searchForm?.airline_filter || "ALL"}
+            tripType={tripType}
+            departureDate={departureDate}
+            returnDate={returnDate}
+            cabin={activeCabin}
+            fareType={fareType}
+            currentFare={fareAlertPricing.currentCheapestFare}
+            currentFareLabel="Cheapest fare right now"
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

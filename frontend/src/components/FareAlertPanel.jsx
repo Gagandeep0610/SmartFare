@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { BellRing, CheckCircle2, Pause, Play, Trash2, X } from "lucide-react";
+import { BellRing, CheckCircle2, Pause, Play, Trash2 } from "lucide-react";
 import { formatINR } from "../fare/fareEngine.js";
+import ModalShell from "./ui/ModalShell.jsx";
 
 const STORAGE_KEY = "smartfare_fare_alerts_v1";
 const TRIP_TYPES = new Set(["one_way", "round_trip"]);
@@ -101,15 +102,6 @@ export default function FareAlertPanel({
   );
 
   useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") onOpenChange(false);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
-
-  useEffect(() => {
     if (!hasChanges) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
@@ -196,44 +188,15 @@ export default function FareAlertPanel({
       )}
 
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) onOpenChange(false);
-          }}
+        <ModalShell
+          eyebrow="Fare watchlist"
+          eyebrowIcon={BellRing}
+          title="Fare alerts"
+          subtitle={`${currentOriginLabel} → ${currentDestinationLabel} · ${currentAirline === "ALL" ? "All airlines" : currentAirline} · ${tripTypeLabel(currentTripType)} · Depart ${currentDepartureDate}${currentTripType === "round_trip" ? ` · Return ${currentReturnDate}` : ""} · ${currentCabin} · ${currentFareType}`}
+          maxWidth={720}
+          onClose={() => onOpenChange(false)}
         >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="fare-alert-title"
-            className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <div className="mb-1 flex items-center gap-2 text-sky-700">
-                  <BellRing className="h-5 w-5" />
-                  <span className="text-xs font-black uppercase tracking-wider">Fare watchlist</span>
-                </div>
-                <h2 id="fare-alert-title" className="text-xl font-black text-slate-900">
-                  Fare alerts
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  {currentOriginLabel} → {currentDestinationLabel} · {currentAirline === "ALL" ? "All airlines" : currentAirline} ·{" "}
-                  {tripTypeLabel(currentTripType)} · Depart {currentDepartureDate}
-                  {currentTripType === "round_trip" ? ` · Return ${currentReturnDate}` : ""} · {currentCabin} · {currentFareType}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close fare alerts"
-                onClick={() => onOpenChange(false)}
-                className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+          <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-sky-800">{currentFareLabel}</p>
               <p className="mt-1 text-2xl font-black text-slate-900">
                 {hasCurrentFare ? formatINR(currentFare) : "Fare unavailable"}
@@ -357,8 +320,7 @@ export default function FareAlertPanel({
                 </ul>
               )}
             </div>
-          </section>
-        </div>
+        </ModalShell>
       )}
     </>
   );

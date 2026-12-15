@@ -516,6 +516,13 @@
   line-height: 1.3;
 }
 
+.sf-city-route-trip-type {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 .sf-city-route-fare {
   min-height: 20px;
   color: var(--muted);
@@ -855,6 +862,10 @@
 
   .sf-city-route-fare {
     font-size: 12px;
+  }
+
+  .sf-city-route-trip-type {
+    font-size: 11px;
   }
 
   .sf-city-route-arrow {

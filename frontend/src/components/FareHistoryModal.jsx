@@ -1,8 +1,8 @@
-import { useEffect } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CheckCircle2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { CheckCircle2, TrendingDown, TrendingUp } from "lucide-react";
 import { formatINR } from "../fare/fareEngine.js";
 import { getAverageFare } from "./fareHistoryUtils.js";
+import ModalShell from "./ui/ModalShell.jsx";
 
 function FareTrendTooltip({ active, payload }) {
   if (!active || !Array.isArray(payload) || payload.length === 0) return null;
@@ -52,17 +52,7 @@ export default function FareHistoryModal({
   cabin,
   fareType,
   currentFare,
-  embedded = false,
 }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const safePoints = Array.isArray(points)
@@ -87,45 +77,15 @@ export default function FareHistoryModal({
   const tripLabel = tripType === "round_trip" ? "Round trip" : "One way";
 
   return (
-    <div
-      className={embedded ? "sf-fare-history-page" : "fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"}
-      onClick={(event) => {
-        if (!embedded && event.target === event.currentTarget) onClose();
-      }}
+    <ModalShell
+      eyebrow="Fare history & price trend"
+      eyebrowIcon={TrendingUp}
+      title="Fare History & Price Trend"
+      subtitle={`${route} · ${airline === "ALL" ? "All airlines" : airline || "Default airline"} · ${tripLabel} · Depart ${departureDate || "—"}${tripType === "round_trip" ? ` · Return ${returnDate || "—"}` : ""} · ${cabin || "Economy"} · ${fareType || "Regular"}`}
+      maxWidth={960}
+      onClose={onClose}
     >
-      <section
-        role={embedded ? "region" : "dialog"}
-        aria-modal={embedded ? undefined : "true"}
-        aria-labelledby="fare-history-title"
-        className={embedded
-          ? "sf-fare-history-panel w-full rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
-          : "max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7"}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-sky-700">
-              <TrendingUp className="h-5 w-5" />
-              <span className="text-xs font-black uppercase tracking-wider">Fare history & price trend</span>
-            </div>
-            <h2 id="fare-history-title" className="text-xl font-black text-slate-900">
-              Fare History & Price Trend
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {route} · {airline === "ALL" ? "All airlines" : airline || "Default airline"} · {tripLabel} · Depart {departureDate || "—"}
-              {tripType === "round_trip" ? ` · Return ${returnDate || "—"}` : ""} · {cabin || "Economy"} · {fareType || "Regular"}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close fare history"
-            onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">
           Deterministic fare-engine estimates for travel-date windows around your selected departure. These are illustrative estimates, not recorded past ticket prices.
         </div>
 
@@ -219,7 +179,6 @@ export default function FareHistoryModal({
             Close
           </button>
         </div>
-      </section>
-    </div>
+    </ModalShell>
   );
 }

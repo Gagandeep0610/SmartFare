@@ -42,6 +42,13 @@
   content: "·";
 }
 
+.sf-modify-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
 .sf-modify-edit {
   display: inline-flex;
   min-height: 40px;
@@ -63,6 +70,15 @@
   display: none;
   width: 16px;
   height: 16px;
+}
+
+.sf-modify-copy {
+  width: 40px;
+  padding: 8px;
+}
+
+.sf-modify-copy svg {
+  display: block;
 }
 
 .sf-results-top {

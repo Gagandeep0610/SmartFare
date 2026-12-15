@@ -14,6 +14,7 @@ import { SUPPORTED_CABINS } from "./components/results/cabins.js";
 import FlightLegCard from "./components/results/FlightLegCard.jsx";
 import { isLegacyCarrier } from "./components/results/legacyCarriers.js";
 import StickyFareBar from "./components/results/StickyFareBar.jsx";
+import { buildSearchUrl, buildTabUrl, parseSearchUrl } from "./searchUrlState.js";
 import {
   CabinFareSkeleton,
   DatePairSkeleton,
@@ -145,6 +146,15 @@ function normalizeAirportCode(value) {
 function cityNameFor(value) {
   const label = String(value || "").trim();
   return CITY_NAME_BY_IATA[normalizeAirportCode(label)] || label.replace(/\bBangalore\b/gi, "Bengaluru");
+}
+
+function lockFlightId(flight) {
+  return String(flight?.flight_id || flight?.flight_number || "");
+}
+
+function matchesLockedFlight(flight, id, flightNumber) {
+  if (!flight || !id || lockFlightId(flight) !== id) return false;
+  return !flightNumber || String(flight.flight_number || "") === flightNumber;
 }
 
 const FARE_MODES = [
@@ -1321,7 +1331,20 @@ function SmartFareInnerApp() {
   const [autoOpenTo, setAutoOpenTo] = React.useState(false);
   const [meta, setMeta] = useState(FALLBACK_META);
   const [metaNotice, setMetaNotice] = useState("");
-  const [activeTab, setActiveTab] = useState("search");
+  const [activeTab, setActiveTabState] = useState("search");
+  const setActiveTab = useCallback((tabOrUpdater) => {
+    const nextTab = typeof tabOrUpdater === "function"
+      ? tabOrUpdater(activeTab)
+      : tabOrUpdater;
+    setActiveTabState(nextTab);
+    if (activeTab !== nextTab) {
+      window.history.pushState(
+        { smartFare: true },
+        "",
+        buildTabUrl(window.location.href, nextTab),
+      );
+    }
+  }, [activeTab]);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
   const [tabFocusIndex, setTabFocusIndex] = useState(0);
@@ -1409,6 +1432,10 @@ function SmartFareInnerApp() {
   const [oneWaySort, setOneWaySort] = useState({ key: "price", direction: "asc" });
   const [openOneWayDetails, setOpenOneWayDetails] = useState(null);
   const resultsRef = useRef(null);
+  const initialLocationHandledRef = useRef(false);
+  const previousSearchingRef = useRef(false);
+  const skipLockedSelectionCheckRef = useRef(false);
+  const lockReleaseHandledRef = useRef(false);
 
   useEffect(() => {
     const headerInner = headerInnerRef.current;
@@ -1476,7 +1503,7 @@ function SmartFareInnerApp() {
   const [fareNotice, setFareNotice] = useState("");
   const priceLocked = Boolean(fareLockRecord && Date.now() < fareLockRecord.expiresAt);
   const [fareAlertsOpen, setFareAlertsOpen] = useState(false);
-  const closeFareHistory = useCallback(() => setActiveTab("search"), []);
+  const closeFareHistory = useCallback(() => setActiveTab("search"), [setActiveTab]);
   const [passengerForm, setPassengerForm] = useState({ passenger_name: "", passenger_email: "" });
   const [bookingStatus, setBookingStatus] = useState("");
   const [bookings, setBookings] = useState([]);
@@ -1601,7 +1628,7 @@ function SmartFareInnerApp() {
     }
   }
 
-  function scrollToSearchResults() {
+  const scrollToSearchResults = useCallback(() => {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         const results = resultsRef.current;
@@ -1614,14 +1641,16 @@ function SmartFareInnerApp() {
         window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
       });
     });
-  }
+  }, []);
 
-  async function runSearch(customForm, options = {}) {
+  const runSearch = useCallback(async (customForm, options = {}) => {
     const f = customForm || searchForm;
     const requestOrigin = f.source_city || cityNameFor(origin);
     const requestDestination = f.destination_city || cityNameFor(destination);
     const requestDepartureDate = options.departureDate || departureDate;
     const requestReturnDate = options.returnDate || returnDate;
+    const requestTripType = options.tripType || tripType;
+    const requestFareMode = options.fareMode || fareMode;
     const requestDaysLeft = getDaysUntilDeparture(requestDepartureDate);
     const requestId = ++searchRequestId.current;
     setSearchError("");
@@ -1654,6 +1683,25 @@ function SmartFareInnerApp() {
       setTrajectory([]);
       setSearching(false);
       return;
+    }
+
+    if (options.historyMode !== "none") {
+      window.history.pushState(
+        { smartFare: true },
+        "",
+        buildSearchUrl(window.location, {
+          origin: normalizeAirportCode(requestOrigin),
+          destination: normalizeAirportCode(requestDestination),
+          departureDate: requestDepartureDate,
+          returnDate: requestReturnDate,
+          tripType: requestTripType,
+          adults,
+          children: childrenPax,
+          infants: infantsPax,
+          fareMode: requestFareMode,
+          form: f,
+        }),
+      );
     }
 
     setIsSearchEditing(false);
@@ -1698,7 +1746,24 @@ function SmartFareInnerApp() {
         scrollToSearchResults();
       }
     }
-  }
+  }, [
+    adults,
+    childrenPax,
+    destination,
+    departureDate,
+    fareType,
+    fareMode,
+    infantsPax,
+    origin,
+    returnDate,
+    searchForm,
+    scrollToSearchResults,
+    tripType,
+  ]);
+  const runSearchRef = useRef(runSearch);
+  useEffect(() => {
+    runSearchRef.current = runSearch;
+  }, [runSearch]);
 
   function selectDatePair(dep, ret) {
     setDepartureDate(dep);
@@ -1713,6 +1778,15 @@ function SmartFareInnerApp() {
     if (hasSearched) runSearch(updated);
   }
 
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setFareNotice("Link copied");
+    } catch {
+      setFareNotice("Could not copy link. Copy the URL from the address bar.");
+    }
+  }
+
   function applyFareMode(mode) {
     setFareMode(mode.id);
     const updated = {
@@ -1723,13 +1797,99 @@ function SmartFareInnerApp() {
     setSearchForm(updated);
     if (mode.daysAhead) {
       const nextDeparture = addDaysIso(mode.daysAhead);
+      const nextReturn = returnDate < nextDeparture
+        ? addDaysIso(mode.daysAhead + 5)
+        : returnDate;
       setDepartureDate(nextDeparture);
-      if (returnDate < nextDeparture) setReturnDate(addDaysIso(mode.daysAhead + 5));
-      runSearch(updated, { departureDate: nextDeparture });
+      if (nextReturn !== returnDate) setReturnDate(nextReturn);
+      runSearch(updated, {
+        departureDate: nextDeparture,
+        returnDate: nextReturn,
+        fareMode: mode.id,
+      });
       return;
     }
-    runSearch(updated);
+    runSearch(updated, { fareMode: mode.id });
   }
+
+  useEffect(() => {
+    const applyLocation = (search) => {
+      const parsed = parseSearchUrl(search, {
+        airports: INDIAN_AIRPORTS,
+        airlines: meta.options?.airlines || FALLBACK_META.options.airlines,
+        departureTimes: meta.options?.departure_times || FALLBACK_META.options.departure_times,
+        today: localTodayIso(),
+      });
+
+      if (parsed.kind === "invalid") {
+        window.history.replaceState(
+          { smartFare: true },
+          "",
+          `${window.location.pathname}${window.location.hash}`,
+        );
+        setActiveTabState("search");
+        setHasSearched(false);
+        setIsSearchEditing(true);
+        setSearching(false);
+        setFlights([]);
+        setTrajectory([]);
+        setSearchError("");
+        setSearchErrorStatus("");
+        setFareNotice(
+          parsed.reason === "past-date"
+            ? "That date has passed, please pick a new one"
+            : "",
+        );
+        return;
+      }
+
+      if (parsed.kind === "home") {
+        setActiveTabState(parsed.tab);
+        setHasSearched(false);
+        setIsSearchEditing(true);
+        setSearching(false);
+        setFlights([]);
+        setTrajectory([]);
+        setSearchError("");
+        setSearchErrorStatus("");
+        setFareNotice("");
+        return;
+      }
+
+      setOrigin(parsed.origin);
+      setDestination(parsed.destination);
+      setTripType(parsed.tripType);
+      setDepartureDate(parsed.departureDate);
+      setReturnDate(parsed.returnDate || addDaysIso(5));
+      setAdults(parsed.adults);
+      setChildrenPax(parsed.children);
+      setInfantsPax(parsed.infants);
+      setFareMode(parsed.fareMode);
+      setSearchForm(parsed.form);
+      setSidebarFilters(DEFAULT_SIDEBAR_FILTERS);
+      sidebarFiltersRef.current = DEFAULT_SIDEBAR_FILTERS;
+      setFiltersOpen(false);
+      setHasSearched(true);
+      setIsSearchEditing(false);
+      setFareNotice("");
+      setActiveTabState(parsed.tab);
+      runSearchRef.current(parsed.form, {
+        departureDate: parsed.departureDate,
+        returnDate: parsed.returnDate,
+        tripType: parsed.tripType,
+        fareMode: parsed.fareMode,
+        historyMode: "none",
+      });
+    };
+
+    const handlePopState = () => applyLocation(window.location.search);
+    if (!initialLocationHandledRef.current) {
+      initialLocationHandledRef.current = true;
+      applyLocation(window.location.search);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [meta.options]);
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
@@ -1831,8 +1991,6 @@ function SmartFareInnerApp() {
   const activeOrigin = typeof origin === "string" && origin.trim() ? origin.trim() : "BLR";
   const activeDestination = typeof destination === "string" && destination.trim() ? destination.trim() : "DEL";
   const activeCabin = searchForm?.travel_class || "Economy";
-  const outboundAirline =
-    searchForm?.airline_filter && searchForm.airline_filter !== "ALL" ? searchForm.airline_filter : "6E";
   const passengers = Math.max(1, Number(adults || 0) + Number(childrenPax || 0) + Number(infantsPax || 0));
   const searchValidationMessage = (() => {
     if (!origin || !destination) return "Choose both origin and destination airports.";
@@ -2155,46 +2313,109 @@ function SmartFareInnerApp() {
     o: activeOrigin,
     d: activeDestination,
     dep: departureDate,
-    ret: returnDate,
+    ret: tripType === "round_trip" ? returnDate : "",
     tripType,
-    selectedOutIdx,
-    selectedRetIdx,
     cabin: activeCabin,
     fareType,
-    outboundAirline,
+    fareMode,
     departureTime: searchForm.departure_time,
     airlineFilter: selectedAirlineFilter,
     maxStops: searchForm.max_stops,
-    sidebarFilters,
     adults,
     childrenPax,
     infantsPax,
   });
 
+  const releaseFareLock = useCallback((message) => {
+    lockReleaseHandledRef.current = true;
+    let notice = message;
+    try {
+      localStorage.removeItem("smartfare_locked_fare_v1");
+    } catch {
+      notice = "Could not release the saved price lock in this browser.";
+    }
+    setFareLockRecord(null);
+    setFareNotice(notice);
+  }, []);
+
   useEffect(() => {
+    const searchJustFinished = previousSearchingRef.current && !searching;
+    previousSearchingRef.current = searching;
     if (!fareLockRecord) return;
+
     if (Date.now() >= fareLockRecord.expiresAt) {
-      let notice = "Price lock expired after 15 minutes.";
-      try {
-        localStorage.removeItem("smartfare_locked_fare_v1");
-      } catch {
-        notice = "Price lock expired, but this browser could not clear its saved snapshot.";
-      }
-      setFareLockRecord(null);
-      setFareNotice(notice);
+      releaseFareLock("Price lock expired after 15 minutes.");
       return;
     }
-    if (fareLockRecord.signature && fareLockRecord.signature !== inputSignature) {
-      let notice = "Search changed, lock released";
-      try {
-        localStorage.removeItem("smartfare_locked_fare_v1");
-      } catch {
-        notice = "Search changed, but this browser could not clear the saved price lock.";
-      }
-      setFareLockRecord(null);
-      setFareNotice(notice);
+    if (hasSearched && fareLockRecord.signature !== inputSignature) {
+      releaseFareLock("Search changed, lock released.");
+      return;
     }
-  }, [nowTick, inputSignature, fareLockRecord]);
+    if (!searchJustFinished || !hasSearched) return;
+
+    const lockedOutboundIndex = comboFlights.findIndex((flight) => matchesLockedFlight(
+      flight,
+      fareLockRecord.outboundFlightId,
+      fareLockRecord.outboundFlightNumber,
+    ));
+    const lockedReturnIndex = tripType === "round_trip"
+      ? comboReturnFlights.findIndex((flight) => matchesLockedFlight(
+          flight,
+          fareLockRecord.returnFlightId,
+          fareLockRecord.returnFlightNumber,
+        ))
+      : 0;
+    if (lockedOutboundIndex < 0 || lockedReturnIndex < 0) {
+      releaseFareLock("Locked flights are no longer available");
+      return;
+    }
+
+    skipLockedSelectionCheckRef.current = true;
+    setSelectedOutIdx(lockedOutboundIndex);
+    setSelectedRetIdx(lockedReturnIndex);
+    setFareNotice("Your fare lock is still active");
+  }, [
+    comboFlights,
+    comboReturnFlights,
+    fareLockRecord,
+    hasSearched,
+    inputSignature,
+    searching,
+    tripType,
+    releaseFareLock,
+  ]);
+
+  useEffect(() => {
+    if (lockReleaseHandledRef.current) {
+      lockReleaseHandledRef.current = false;
+      return;
+    }
+    if (skipLockedSelectionCheckRef.current) {
+      skipLockedSelectionCheckRef.current = false;
+      return;
+    }
+    if (!fareLockRecord || !hasSearched || searching) return;
+
+    const outbound = comboFlights[selectedOutIdx];
+    const returnFlight = comboReturnFlights[selectedRetIdx];
+    if (
+      !matchesLockedFlight(outbound, fareLockRecord.outboundFlightId, fareLockRecord.outboundFlightNumber) ||
+      (tripType === "round_trip" &&
+        !matchesLockedFlight(returnFlight, fareLockRecord.returnFlightId, fareLockRecord.returnFlightNumber))
+    ) {
+      releaseFareLock("Selection changed, lock released.");
+    }
+  }, [
+    comboFlights,
+    comboReturnFlights,
+    fareLockRecord,
+    hasSearched,
+    searching,
+    selectedOutIdx,
+    selectedRetIdx,
+    tripType,
+    releaseFareLock,
+  ]);
 
   const remainingLockSec = fareLockRecord
     ? Math.max(0, Math.floor((fareLockRecord.expiresAt - nowTick) / 1000))
@@ -2221,6 +2442,12 @@ function SmartFareInnerApp() {
       signature: inputSignature,
       lockedAt: Date.now(),
       expiresAt: Date.now() + 15 * 60 * 1000,
+      outboundFlightId: lockFlightId(selectedOutboundFlight),
+      outboundFlightNumber: String(selectedOutboundFlight?.flight_number || ""),
+      returnFlightId: tripType === "round_trip" ? lockFlightId(selectedReturnFlight) : "",
+      returnFlightNumber: tripType === "round_trip"
+        ? String(selectedReturnFlight?.flight_number || "")
+        : "",
       snapshot: {
         origin: activeOrigin,
         destination: activeDestination,
@@ -2296,6 +2523,11 @@ function SmartFareInnerApp() {
   ];
   const isHomeView = activeTab === "search" && !hasSearched;
   const isCompactHeader = isHeaderScrolled || !isHomeView;
+  useEffect(() => {
+    document.title = activeTab === "search" && hasSearched
+      ? `${cityNameFor(activeOrigin)} to ${cityNameFor(activeDestination)} flights - SmartFare`
+      : "SmartFare";
+  }, [activeDestination, activeOrigin, activeTab, hasSearched]);
   const activeNavIndex = {
     search: 0,
     trends: 1,
@@ -2520,6 +2752,7 @@ function SmartFareInnerApp() {
           cityNameFor={cityNameFor}
           editing={isSearchEditing}
           onEdit={() => setIsSearchEditing((editing) => !editing)}
+          onCopyLink={handleCopyLink}
         />
       )}
 
@@ -3109,7 +3342,11 @@ function SmartFareInnerApp() {
                       <FlightSearchError
                         message={searchError}
                         status={searchErrorStatus}
-                        onRetry={() => runSearch(searchForm, { departureDate, returnDate })}
+                        onRetry={() => runSearch(searchForm, {
+                          departureDate,
+                          returnDate,
+                          historyMode: "none",
+                        })}
                       />
                     )}
                     {!searching && !searchError && flights.length === 0 && (
@@ -3363,11 +3600,19 @@ function SmartFareInnerApp() {
                             setFareMode("early");
                             const nextDeparture = addDaysIso(o.action.daysAhead);
                             setDepartureDate(nextDeparture);
-                            if (returnDate < nextDeparture) setReturnDate(addDaysIso(o.action.daysAhead + 5));
-                            runSearch(u, { departureDate: nextDeparture });
+                            const nextReturn = returnDate < nextDeparture
+                              ? addDaysIso(o.action.daysAhead + 5)
+                              : returnDate;
+                            if (nextReturn !== returnDate) setReturnDate(nextReturn);
+                            runSearch(u, {
+                              departureDate: nextDeparture,
+                              returnDate: nextReturn,
+                              fareMode: "early",
+                            });
                           } else {
-                            if (o.action.stops === "0") setFareMode("nonstop");
-                            runSearch(u);
+                            const nextFareMode = o.action.stops === "0" ? "nonstop" : fareMode;
+                            if (o.action.stops === "0") setFareMode(nextFareMode);
+                            runSearch(u, { fareMode: nextFareMode });
                           }
                         }
                       }}

@@ -3,6 +3,15 @@ import AirportCombobox from "./components/AirportCombobox.jsx";
 import FareAlertPanel from "./components/FareAlertPanel.jsx";
 import FAQSection from "./components/FAQSection.jsx";
 import FareHistoryModal from "./components/FareHistoryModal.jsx";
+import CabinFareCards from "./components/results/CabinFareCards.jsx";
+import DatePairCarousel from "./components/results/DatePairCarousel.jsx";
+import FareInsightStrip from "./components/results/FareInsightStrip.jsx";
+import LegSortControls from "./components/results/LegSortControls.jsx";
+import ModifySearchBar from "./components/results/ModifySearchBar.jsx";
+import ResultsPageHeading from "./components/results/ResultsPageHeading.jsx";
+import { buildDatePairs, formatWeekdayDate } from "./components/results/dateUtils.js";
+import { SUPPORTED_CABINS } from "./components/results/cabins.js";
+import "./components/results/results.css";
 import { INDIAN_AIRPORTS } from "./js/data/airports.js";
 import {
   Plane,
@@ -25,6 +34,8 @@ import {
   ChevronDown,
   History,
   LoaderCircle,
+  Send,
+  Sparkles,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -529,9 +540,9 @@ function SmartFiltersSidebar({
   );
 
   return (
-    <aside className="space-y-4 text-slate-800">
+    <aside className="sf-sidebar-content space-y-4 text-slate-800">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-black text-slate-900">Refine your results</h3>
+        <h3 className="text-sm font-black text-slate-900">Select filters</h3>
         <button
           type="button"
           onClick={resetFilters}
@@ -541,15 +552,15 @@ function SmartFiltersSidebar({
         </button>
       </div>
       {/* Smart Filters AI Box */}
-      <div className="bg-white rounded-2xl border border-sky-200/90 shadow-xs p-4 space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
+      <div className="sf-smart-filter-card bg-white rounded-2xl border border-sky-200/90 shadow-xs p-4 space-y-3 bg-gradient-to-b from-sky-50/70 to-white">
         <button
           type="button"
           onClick={() => toggleSec("smart")}
           className="w-full flex items-center justify-between text-left"
         >
           <span className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 via-sky-500 to-indigo-500 text-white flex items-center justify-center text-xs font-black shadow-xs">
-              ✦
+            <span className="sf-smart-filter-sparkle w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 via-sky-500 to-indigo-500 text-white flex items-center justify-center shadow-xs">
+              <Sparkles aria-hidden="true" />
             </span>
             <span>
               <span className="block text-sm font-black text-slate-900 leading-none">Smart Filters</span>
@@ -561,7 +572,7 @@ function SmartFiltersSidebar({
 
         {openSections.smart && (
           <>
-        <div className="flex items-center gap-1.5 bg-white border border-sky-200 rounded-xl px-2.5 py-2 focus-within:border-sky-500">
+        <div className="sf-smart-filter-input flex items-center gap-1.5 bg-white border border-sky-200 rounded-xl px-2.5 py-2 focus-within:border-sky-500">
           <input
             type="text"
             value={aiQuery}
@@ -572,14 +583,14 @@ function SmartFiltersSidebar({
           <button
             type="button"
             onClick={() => applyAiHint(aiQuery || "Fastest non-stop")}
-            className="w-7 h-7 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center shrink-0 cursor-pointer"
+            className="sf-smart-filter-send w-7 h-7 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center shrink-0 cursor-pointer"
             title="Apply Smart Filter"
           >
-            ➤
+            <Send aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="sf-smart-filter-suggestions flex flex-wrap gap-1.5">
           {["Morning departures", "Lowest fare"].map(
             (chip) => (
               <button
@@ -663,6 +674,7 @@ function SmartFiltersSidebar({
               value={maxPrice}
               aria-label="Maximum flight price"
               onChange={(e) => setMaxPrice(Number(e.target.value))}
+              style={{ "--range-progress": `${((maxPrice - 4500) / (50000 - 4500)) * 100}%` }}
               className="w-full accent-sky-600 cursor-pointer"
             />
             <div className="flex items-center justify-between text-xs font-extrabold">
@@ -1123,84 +1135,58 @@ function getCheapestComboIndices({
 function RoundTripComparisonBoard({
   fromCode = "DEL",
   toCode = "BOM",
+  fromName,
+  toName,
   departDate,
   returnDate,
-  paxCount = 1,
-  adultCount = paxCount,
-  childCount = 0,
-  infantCount = 0,
   fareType = "Regular",
   cabin = "Economy",
   airlineFilter = "ALL",
   flights = [],
-  pricing,
   selectedOutIdx = 0,
   selectedRetIdx = 0,
   onSelectOutbound,
   onSelectReturn,
-  onSelectDatePair,
-  onSelectCombo,
 }) {
   const sourceFlights = Array.isArray(flights) && flights.length > 0 ? flights : DEFAULT_ROUND_TRIP_FLIGHTS;
   const selectableOutboundFlights = sourceFlights;
   const returnFlights = getReturnFlights(selectableOutboundFlights);
-  const visibleOutboundIndices = Array.from(
-    { length: Math.min(3, selectableOutboundFlights.length) },
-    (_, index) => index,
-  );
-  if (selectedOutIdx >= 3 && visibleOutboundIndices.length === 3) {
-    visibleOutboundIndices[2] = selectedOutIdx;
-  }
-
-  const outFlight = selectableOutboundFlights[selectedOutIdx] || selectableOutboundFlights[0];
-  const retFlight = returnFlights[selectedRetIdx] || returnFlights[0];
-  const shiftDate = (date, offset) => {
-    const shifted = new Date(`${date}T00:00:00`);
-    shifted.setDate(shifted.getDate() + offset);
-    return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}-${String(shifted.getDate()).padStart(2, "0")}`;
+  const [outboundSort, setOutboundSort] = useState({ key: "price", direction: "asc" });
+  const [returnSort, setReturnSort] = useState({ key: "price", direction: "asc" });
+  const priceForLeg = (leg, isReturnLeg) =>
+    getTripPricing({
+      origin: isReturnLeg ? toCode : fromCode,
+      destination: isReturnLeg ? fromCode : toCode,
+      departureDate: isReturnLeg ? returnDate : departDate,
+      cabin,
+      fareType,
+      airlineFilter,
+      adults: 1,
+      tripType: "one_way",
+      outboundFlight: leg,
+    }).outboundPerAdult;
+  const sortFlights = (items, sort, isReturnLeg) => {
+    const direction = sort.direction === "asc" ? 1 : -1;
+    const valueFor = (flight) => {
+      if (sort.key === "departure") return flightTimeInHours(flight.departure_time) ?? 24;
+      if (sort.key === "arrival") return flightTimeInHours(flight.arrival_time) ?? 24;
+      if (sort.key === "duration") return flightDurationInHours(flight) ?? Number.POSITIVE_INFINITY;
+      return priceForLeg(flight, isReturnLeg);
+    };
+    return items
+      .map((flight, index) => ({ flight, index, value: valueFor(flight) }))
+      .sort((left, right) => (left.value - right.value) * direction || left.index - right.index);
   };
-  const formatDate = (date) =>
-    new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-    });
-  const dateStrip = [-1, 0, 1, 2, 3]
-    .map((offset) => {
-      const dep = shiftDate(departDate, offset);
-      const ret = shiftDate(returnDate, offset);
-      const pairPricing = getTripPricing({
-        origin: fromCode,
-        destination: toCode,
-        departureDate: dep,
-        returnDate: ret,
-        cabin,
-        fareType,
-        airlineFilter,
-        adults: adultCount,
-        children: childCount,
-        infants: infantCount,
-        outboundFlight: selectableOutboundFlights[0],
-        returnFlight: returnFlights[0],
-        availableOutboundFlights: selectableOutboundFlights,
-        availableReturnFlights: returnFlights,
-        tripType: "round_trip",
-      });
-      return {
-        departureDate: dep,
-        returnDate: ret,
-        label: `${formatDate(dep)} – ${formatDate(ret)}`,
-        fare: pairPricing.currentCheapestFare,
-        active: dep === departDate && ret === returnDate,
-      };
-    })
-    .filter(
-      (pair) =>
-        getDaysUntilDeparture(pair.departureDate) >= 0 &&
-        getDaysUntilDeparture(pair.returnDate) <= 60 &&
-        pair.returnDate >= pair.departureDate &&
-        Number.isFinite(pair.fare) &&
-        pair.fare > 0,
-    );
+  const sortedOutbound = sortFlights(selectableOutboundFlights, outboundSort, false);
+  const sortedReturn = sortFlights(returnFlights, returnSort, true);
+  const outboundDisplayIndices = new Set(
+    selectableOutboundFlights
+      .map((_, index) => index)
+      .filter((index) => index < 3 || index === selectedOutIdx)
+      .slice(0, selectedOutIdx >= 3 ? 2 : 3)
+      .concat(selectedOutIdx >= 3 ? [selectedOutIdx] : []),
+  );
+  const visibleOutboundEntries = sortedOutbound.filter((entry) => outboundDisplayIndices.has(entry.index));
 
   const renderLegRow = (leg, idx, isSelected, onPick, legFrom, legTo, isReturnLeg) => {
     const code = String(leg?.flight_number || leg?.code || leg?.flight_id || "6E-864");
@@ -1217,17 +1203,7 @@ function RoundTripComparisonBoard({
     const isNonstop = /non[\s-]*stop/i.test(String(stops));
     const airline = String(leg?.airline || AIRLINE_META[code.slice(0, 2).toUpperCase()]?.name || "IndiGo")
       .replace(/_/g, " ");
-    const finalFare = getTripPricing({
-      origin: isReturnLeg ? toCode : fromCode,
-      destination: isReturnLeg ? fromCode : toCode,
-      departureDate: isReturnLeg ? returnDate : departDate,
-      cabin,
-      fareType,
-      airlineFilter,
-      adults: 1,
-      tripType: "one_way",
-      outboundFlight: leg,
-    }).outboundPerAdult;
+    const finalFare = priceForLeg(leg, isReturnLeg);
 
     return (
       <div
@@ -1293,67 +1269,44 @@ function RoundTripComparisonBoard({
 
   return (
     <div className="sf-round-trip-board">
-      <div className="sf-combo-header">
-        <div className="sf-combo-summary">
-          <span className="sf-combo-label">Round-trip combo</span>
-          <span className="sf-combo-total">{formatINR(pricing.grandTotal)}</span>
-          <span className="sf-combo-per-adult">{formatINR(pricing.roundTripPerAdult)} /adult</span>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            onSelectCombo &&
-            onSelectCombo({
-              outbound: outFlight,
-              returnFlight: retFlight,
-              roundTripFare: pricing.grandTotal,
-              perAdultRoundTrip: pricing.roundTripPerAdult,
-            })
-          }
-          className="sf-book-combo"
-        >
-          Book Combo
-        </button>
-      </div>
-
-      <div className="sf-date-strip">
-        {dateStrip.map((slot) => (
-          <button
-            type="button"
-            key={slot.label}
-            onClick={() => onSelectDatePair?.(slot.departureDate, slot.returnDate)}
-            aria-pressed={slot.active}
-            className={`sf-date-pair ${slot.active ? "is-active" : ""}`}
-          >
-            <div className="sf-date-pair-date">{slot.label}</div>
-            <div className="sf-date-pair-fare">
-              from {formatINR(slot.fare)} /adult
-            </div>
-          </button>
-        ))}
-      </div>
-
       <div className="sf-leg-grid">
         <div className="sf-leg-list">
           <div className="sf-leg-heading">
-            <span>{fromCode} → {toCode} · Outbound</span>
-            <span className="sf-leg-sort">Sort: Price</span>
+            <div className="sf-leg-heading-route">
+              <strong>{fromName || fromCode} → {toName || toCode}</strong>
+              <span className="sf-leg-heading-date">{formatWeekdayDate(departDate)}</span>
+            </div>
           </div>
-          {visibleOutboundIndices.map((i) => {
-            const leg = selectableOutboundFlights[i];
-            return (
-            renderLegRow(leg, i, i === selectedOutIdx, onSelectOutbound, fromCode, toCode, false)
-            );
-          })}
+          <LegSortControls
+            sortBy={outboundSort.key}
+            direction={outboundSort.direction}
+            onSortChange={(key) => setOutboundSort((sort) => ({
+              key,
+              direction: key === sort.key ? (sort.direction === "asc" ? "desc" : "asc") : "asc",
+            }))}
+          />
+          {visibleOutboundEntries.map(({ flight, index }) =>
+            renderLegRow(flight, index, index === selectedOutIdx, onSelectOutbound, fromCode, toCode, false)
+          )}
         </div>
 
         <div className="sf-leg-list">
           <div className="sf-leg-heading">
-            <span>{toCode} → {fromCode} · Return</span>
-            <span className="sf-leg-sort">Sort: Price</span>
+            <div className="sf-leg-heading-route">
+              <strong>{toName || toCode} → {fromName || fromCode}</strong>
+              <span className="sf-leg-heading-date">{formatWeekdayDate(returnDate)}</span>
+            </div>
           </div>
-          {returnFlights.map((leg, i) =>
-            renderLegRow(leg, i, i === selectedRetIdx, onSelectReturn, toCode, fromCode, true)
+          <LegSortControls
+            sortBy={returnSort.key}
+            direction={returnSort.direction}
+            onSortChange={(key) => setReturnSort((sort) => ({
+              key,
+              direction: key === sort.key ? (sort.direction === "asc" ? "desc" : "asc") : "asc",
+            }))}
+          />
+          {sortedReturn.map(({ flight, index }) =>
+            renderLegRow(flight, index, index === selectedRetIdx, onSelectReturn, toCode, fromCode, true)
           )}
         </div>
       </div>
@@ -1426,7 +1379,7 @@ function SmartFareInnerApp() {
     typeof HTMLInputElement !== "undefined" &&
     typeof HTMLInputElement.prototype.showPicker === "function";
   const [sidebarFilters, setSidebarFilters] = useState(DEFAULT_SIDEBAR_FILTERS);
-  const [sortBy, setSortBy] = useState("price");
+  const sidebarFiltersRef = useRef(DEFAULT_SIDEBAR_FILTERS);
   const searchRequestId = useRef(0);
   const [selectedOutIdx, setSelectedOutIdx] = useState(() =>
     getCheapestComboIndices({
@@ -1558,10 +1511,14 @@ function SmartFareInnerApp() {
   }, []);
   const computedDaysLeft = getDaysUntilDeparture(departureDate);
   const updateSidebarFilters = useCallback((filters, actions) => {
-    setSidebarFilters(filters);
+    const changed = JSON.stringify(sidebarFiltersRef.current) !== JSON.stringify(filters);
+    sidebarFiltersRef.current = filters;
+    if (changed) {
+      setSidebarFilters(filters);
+      setSelectedOutIdx(0);
+      setSelectedRetIdx(0);
+    }
     filterActionsRef.current = actions;
-    setSelectedOutIdx(0);
-    setSelectedRetIdx(0);
   }, []);
   const [dgcaScenario, setDgcaScenario] = useState("delay");
   const [delayHours, setDelayHours] = useState(4);
@@ -1652,6 +1609,7 @@ function SmartFareInnerApp() {
     const requestOrigin = f.source_city || cityNameFor(origin);
     const requestDestination = f.destination_city || cityNameFor(destination);
     const requestDepartureDate = options.departureDate || departureDate;
+    const requestReturnDate = options.returnDate || returnDate;
     const requestDaysLeft = getDaysUntilDeparture(requestDepartureDate);
     const requestId = ++searchRequestId.current;
     setSearchError("");
@@ -1700,9 +1658,20 @@ function SmartFareInnerApp() {
         },
       });
       if (requestId !== searchRequestId.current) return;
-      setFlights(d.flights || []);
-      setSelectedOutIdx(0);
-      setSelectedRetIdx(0);
+      const resultFlights = Array.isArray(d.flights) ? d.flights : [];
+      setFlights(resultFlights);
+      const cheapestCombo = getCheapestComboIndices({
+        flights: resultFlights,
+        origin: requestOrigin,
+        destination: requestDestination,
+        departureDate: requestDepartureDate,
+        returnDate: requestReturnDate,
+        cabin: f.travel_class || "Economy",
+        fareType,
+        airlineFilter: f.airline_filter || "ALL",
+      });
+      setSelectedOutIdx(cheapestCombo.outbound);
+      setSelectedRetIdx(cheapestCombo.returnFlight);
       setTrajectory(d.fare_trajectory || []);
     } catch (err) {
       if (requestId === searchRequestId.current) {
@@ -1719,9 +1688,14 @@ function SmartFareInnerApp() {
   function selectDatePair(dep, ret) {
     setDepartureDate(dep);
     setReturnDate(ret);
-    setSelectedOutIdx(0);
-    setSelectedRetIdx(0);
-    if (hasSearched) runSearch(searchForm, { departureDate: dep });
+    if (hasSearched) runSearch(searchForm, { departureDate: dep, returnDate: ret });
+  }
+
+  function selectCabin(cabin) {
+    const updated = { ...searchForm, travel_class: cabin };
+    setSearchForm(updated);
+    setTravellerPopoverOpen(false);
+    if (hasSearched) runSearch(updated);
   }
 
   function applyFareMode(mode) {
@@ -1942,19 +1916,52 @@ function SmartFareInnerApp() {
       matchesAirportFilters(returnAirportFilters, destinationCode, sourceCode)
     );
   });
-  const sortedFlights = [...filteredFlights].sort((a, b) => {
-    if (sortBy === "duration") return Number(a.duration_hrs) - Number(b.duration_hrs);
-    if (sortBy === "departure") return (flightTimeInHours(a.departure_time) ?? 24) - (flightTimeInHours(b.departure_time) ?? 24);
-    if (sortBy === "arrival") return (flightTimeInHours(a.arrival_time) ?? 24) - (flightTimeInHours(b.arrival_time) ?? 24);
-    return Number(a.per_adult_inr) - Number(b.per_adult_inr);
-  });
+  const sortedFlights = [...filteredFlights].sort(
+    (a, b) => Number(a.per_adult_inr) - Number(b.per_adult_inr),
+  );
   const comboFlights = hasSearched
-    ? sortedFlights
+    ? filteredFlights
     : enrichedFlights.length > 0
       ? enrichedFlights
       : DEFAULT_ROUND_TRIP_FLIGHTS;
   const comboReturnFlights = getReturnFlights(comboFlights);
-  const availableFareFlights = hasSearched ? sortedFlights : comboFlights;
+  const availableFareFlights = hasSearched ? filteredFlights : comboFlights;
+  const cabinFareValues = Object.fromEntries(
+    SUPPORTED_CABINS.map((cabin) => [
+      cabin,
+      getTripPricing({
+        origin: activeOrigin,
+        destination: activeDestination,
+        departureDate,
+        returnDate,
+        cabin,
+        fareType,
+        adults: Math.max(0, Number(adults) || 0),
+        children: Math.max(0, Number(childrenPax) || 0),
+        infants: Math.max(0, Number(infantsPax) || 0),
+        airlineFilter: selectedAirlineFilter,
+        tripType: "round_trip",
+        outboundFlight: comboFlights[0],
+        returnFlight: comboReturnFlights[0],
+        availableOutboundFlights: comboFlights,
+        availableReturnFlights: comboReturnFlights,
+      }).currentCheapestFare,
+    ]),
+  );
+  const datePairs = buildDatePairs({
+    origin: activeOrigin,
+    destination: activeDestination,
+    departureDate,
+    returnDate,
+    cabin: activeCabin,
+    fareType,
+    adults: Math.max(0, Number(adults) || 0),
+    children: Math.max(0, Number(childrenPax) || 0),
+    infants: Math.max(0, Number(infantsPax) || 0),
+    airlineFilter: selectedAirlineFilter,
+    outboundFlights: comboFlights,
+    returnFlights: comboReturnFlights,
+  });
   const pricingFlights = comboFlights.length > 0 ? comboFlights : DEFAULT_ROUND_TRIP_FLIGHTS;
   const selectedOutboundFlight = hasSearched && comboFlights.length === 0
     ? null
@@ -2422,26 +2429,18 @@ function SmartFareInnerApp() {
       </div>
 
       {activeTab === "search" && hasSearched && (
-        <div className="sf-modify-bar">
-          <div className="sf-modify-inner page-container">
-            <p>
-              <strong>{activeOrigin} → {activeDestination}</strong>
-              <span> · </span>
-              {formatTileDate(departureDate)}{tripType === "round_trip" ? ` - ${formatTileDate(returnDate)}` : ""}
-              <span> · </span>
-              {passengers} Traveller{passengers === 1 ? "" : "s"}
-              <span> · </span>
-              {activeCabin}
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsSearchEditing((editing) => !editing)}
-              aria-expanded={isSearchEditing}
-            >
-              {isSearchEditing ? "Close" : "Edit"}
-            </button>
-          </div>
-        </div>
+        <ModifySearchBar
+          origin={activeOrigin}
+          destination={activeDestination}
+          departureDate={departureDate}
+          returnDate={returnDate}
+          roundTrip={tripType === "round_trip"}
+          travellerCount={passengers}
+          cabin={activeCabin}
+          cityNameFor={cityNameFor}
+          editing={isSearchEditing}
+          onEdit={() => setIsSearchEditing((editing) => !editing)}
+        />
       )}
 
       <main className={`sf-main page-container flex-1 space-y-8 ${isHomeView ? "sf-home-main" : ""} ${activeTab === "auth" ? "sf-auth-main" : ""}`}>
@@ -2713,7 +2712,7 @@ function SmartFareInnerApp() {
                           </div>
                         ))}
                         <div className="sf-cabin-options" aria-label="Cabin class">
-                          {opts.classes.map((cabin) => (
+                          {SUPPORTED_CABINS.map((cabin) => (
                             <button
                               key={cabin}
                               type="button"
@@ -2863,6 +2862,35 @@ function SmartFareInnerApp() {
               </p>
             )}
 
+            {hasSearched && (
+              <section className="sf-results-top" aria-label="Flight search overview">
+                <CabinFareCards
+                  fares={cabinFareValues}
+                  activeCabin={activeCabin}
+                  onSelect={selectCabin}
+                />
+                {tripType === "round_trip" && (
+                  <DatePairCarousel
+                    pairs={datePairs}
+                    departureDate={departureDate}
+                    returnDate={returnDate}
+                    onSelect={selectDatePair}
+                  />
+                )}
+                <FareInsightStrip
+                  points={fareHistoryPoints}
+                  currentFare={currentFareForHistory}
+                  onViewTrend={() => setActiveTab("trends")}
+                  onSetAlert={() => setFareAlertsOpen(true)}
+                />
+                <ResultsPageHeading
+                  origin={cityNameFor(activeOrigin)}
+                  destination={cityNameFor(activeDestination)}
+                  roundTrip={tripType === "round_trip"}
+                />
+              </section>
+            )}
+
             {!hasSearched && (
               <section className="sf-explore-more" aria-labelledby="sf-explore-title">
                 <h2 id="sf-explore-title">
@@ -3005,26 +3033,6 @@ function SmartFareInnerApp() {
                     <span className="sf-eyebrow">Your options</span>
                     <h3 className="text-lg font-extrabold">Predicted Flights ({sortedFlights.length})</h3>
                   </div>
-                  {flights.length > 0 && (
-                    <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
-                      Sort by
-                      <select
-                        aria-label="Sort flights"
-                        value={sortBy}
-                        onChange={(event) => {
-                          setSortBy(event.target.value);
-                          setSelectedOutIdx(0);
-                          setSelectedRetIdx(0);
-                        }}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                      >
-                        <option value="price">Cheapest</option>
-                        <option value="duration">Fastest</option>
-                        <option value="departure">Departure time</option>
-                        <option value="arrival">Arrival time</option>
-                      </select>
-                    </label>
-                  )}
                   <span className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
                     Disruption risk scores are illustrative/assumed unless real DGCA data is supplied.
                   </span>
@@ -3101,34 +3109,18 @@ function SmartFareInnerApp() {
                       <RoundTripComparisonBoard
                         fromCode={activeOrigin}
                         toCode={activeDestination}
+                        fromName={cityNameFor(activeOrigin)}
+                        toName={cityNameFor(activeDestination)}
                         departDate={departureDate}
                         returnDate={returnDate}
-                        paxCount={passengers}
-                        adultCount={adults}
-                        childCount={childrenPax}
-                        infantCount={infantsPax}
                         fareType={fareType}
                         cabin={activeCabin}
                         airlineFilter={selectedAirlineFilter}
                         flights={comboFlights}
-                        pricing={tripPricing}
                         selectedOutIdx={selectedOutIdx}
                         selectedRetIdx={selectedRetIdx}
                         onSelectOutbound={setSelectedOutIdx}
                         onSelectReturn={setSelectedRetIdx}
-                        onSelectDatePair={selectDatePair}
-                        onSelectCombo={() => {
-                          if (fareValidationError) {
-                            setFareNotice(fareValidationError);
-                            return;
-                          }
-                          setSelectedFlight({
-                            airline: "SmartFare_RoundTrip",
-                            source_city: activeOrigin,
-                            destination_city: activeDestination,
-                            isRoundTrip: true,
-                          });
-                        }}
                       />
                       <div className="sf-price-intelligence rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -129,7 +129,7 @@
   --sf-border: var(--border);
   --sf-sticky-height: 84px;
   --sf-navbar-height: 76px;
-  --sf-modify-bar-height: 48px;
+  --sf-modify-bar-height: 64px;
   --sf-sidebar-sticky-top: calc(var(--sf-navbar-height) + var(--sf-modify-bar-height) + 16px);
 }
 

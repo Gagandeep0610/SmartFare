@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CheckCircle2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { formatINR } from "../fare/fareEngine.js";
+import { getAverageFare } from "./fareHistoryUtils.js";
 
 function FareTrendTooltip({ active, payload }) {
   if (!active || !Array.isArray(payload) || payload.length === 0) return null;
@@ -77,7 +78,7 @@ export default function FareHistoryModal({
   const fares = safePoints.map((point) => point.fare);
   const fareAxis = getNiceFareAxis(fares);
   const minimumFare = fares.length > 0 ? Math.min(...fares) : null;
-  const averageFare = fares.length > 0 ? fares.reduce((total, fare) => total + fare, 0) / fares.length : null;
+  const averageFare = getAverageFare(safePoints);
   const safeCurrentFare = Number.isFinite(currentFare) && currentFare > 0 ? currentFare : null;
   const nearLow = safeCurrentFare !== null && minimumFare !== null && safeCurrentFare <= minimumFare * 1.05;
   const belowAverage = safeCurrentFare !== null && averageFare !== null && safeCurrentFare < averageFare;

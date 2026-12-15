@@ -17,6 +17,7 @@ import StickyFareBar from "./components/results/StickyFareBar.jsx";
 import {
   CabinFareSkeleton,
   DatePairSkeleton,
+  FareInsightSkeleton,
   FlightSearchEmpty,
   FlightResultsSkeleton,
   FlightSearchError,
@@ -1290,6 +1291,7 @@ function RoundTripComparisonBoard({
               <strong>{toName || toCode} → {fromName || fromCode}</strong>
               <span className="sf-leg-heading-date">{formatWeekdayDate(returnDate)}</span>
             </div>
+            <p className="sf-return-model-note">Return options are modelled estimates.</p>
           </div>
           <LegSortControls
             sortBy={returnSort.key}
@@ -2958,7 +2960,9 @@ function SmartFareInnerApp() {
                     />
                   )
                 )}
-                {!searching && (
+                {searching ? (
+                  <FareInsightSkeleton />
+                ) : (
                   <FareInsightStrip
                     points={fareHistoryPoints}
                     currentFare={currentFareForHistory}
@@ -3252,7 +3256,7 @@ function SmartFareInnerApp() {
                             <p className="text-xs font-bold uppercase tracking-wider text-sky-600">
                               SmartFare Price Intelligence
                             </p>
-                            <h4 className="text-sm font-extrabold text-slate-900">
+                            <h4 className="sf-price-intelligence-title text-slate-900">
                               Round-Trip Combo ({cityNameFor(activeOrigin)} → {cityNameFor(activeDestination)}) &bull; {formatINR(tripPricing.roundTripPerAdult)}/adult &bull; Total {formatINR(tripPricing.grandTotal)}
                             </h4>
                             <p className="text-xs text-slate-600 mt-0.5">

@@ -96,6 +96,11 @@
   font-weight: 700;
 }
 
+.sf-cabin-skeleton-title {
+  width: 160px;
+  height: 24px;
+}
+
 .sf-cabin-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -122,6 +127,11 @@
   border: 2px solid var(--primary);
   background: var(--primary-50);
   padding: 9px;
+}
+
+.sf-cabin-skeleton-card {
+  height: 96px;
+  border-radius: 14px;
 }
 
 .sf-cabin-image,
@@ -284,6 +294,34 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;
+}
+
+.sf-fare-insight-skeleton {
+  overflow: hidden;
+}
+
+.sf-insight-skeleton-chip {
+  width: 88px;
+  height: 28px;
+  flex: 0 0 88px;
+  border-radius: 999px;
+}
+
+.sf-insight-skeleton-copy {
+  height: 21px;
+  flex: 1 1 auto;
+}
+
+.sf-insight-skeleton-action {
+  width: 76px;
+  height: 20px;
+  flex: 0 0 76px;
+}
+
+.sf-insight-skeleton-note {
+  width: 190px;
+  height: 17px;
+  flex: 0 0 100%;
 }
 
 .sf-fare-insight-chip {
@@ -570,6 +608,14 @@
   white-space: nowrap;
 }
 
+.sf-return-model-note {
+  width: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
 @media (min-width: 768px) and (max-width: 1199px) {
   .sf-results-layout {
     grid-template-columns: minmax(230px, 260px) minmax(0, 1fr);
@@ -657,6 +703,10 @@
     scroll-snap-align: start;
   }
 
+  .sf-cabin-skeleton-card {
+    flex: 0 0 min(82vw, 300px);
+  }
+
   .sf-date-arrow {
     display: none;
   }
@@ -670,6 +720,31 @@
     grid-template-columns: auto 1fr auto;
     gap: 8px;
     padding: 10px;
+  }
+
+  .sf-fare-insight-skeleton {
+    min-height: 104px;
+  }
+
+  .sf-insight-skeleton-chip {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .sf-insight-skeleton-action {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .sf-insight-skeleton-copy {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .sf-insight-skeleton-note {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 
   .sf-fare-insight-copy {
@@ -1156,9 +1231,40 @@
   margin-bottom: 4px;
 }
 
+.sf-skeleton-leg-heading {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.sf-skeleton-leg-title {
+  width: min(220px, 55%);
+  height: 20px;
+}
+
+.sf-skeleton-leg-date {
+  width: 100px;
+  height: 16px;
+}
+
+.sf-skeleton-sort-tabs {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 18px;
+}
+
+.sf-skeleton-sort-tabs span {
+  width: 60px;
+  height: 12px;
+  flex: 0 0 60px;
+}
+
 .sf-flight-skeleton {
   display: grid;
-  min-height: 152px;
+  min-height: 196px;
   grid-template-columns: minmax(100px, 1fr) minmax(80px, 0.45fr);
   align-content: center;
   align-items: center;
@@ -1167,6 +1273,12 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #fff;
+}
+
+@media (max-width: 420px) {
+  .sf-flight-skeleton {
+    min-height: 188px;
+  }
 }
 
 .sf-skeleton-airline {
@@ -1306,8 +1418,26 @@
 }
 
 .sf-price-intelligence {
+  position: relative;
   border-left: 4px solid transparent !important;
-  border-image: var(--grad-primary) 1;
+  border-image: none;
+}
+
+.sf-price-intelligence-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sf-price-intelligence::before {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 4px;
+  border-radius: 16px 0 0 16px;
+  background: var(--grad-primary);
+  content: "";
+  pointer-events: none;
 }
 
 .sf-sticky-bar {

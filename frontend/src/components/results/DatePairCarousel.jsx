@@ -10,6 +10,8 @@ export default function DatePairCarousel({
 }) {
   const listRef = useRef(null);
 
+  if (pairs.length === 0) return null;
+
   const move = (direction) => {
     listRef.current?.scrollBy({ left: direction * 316, behavior: "smooth" });
   };

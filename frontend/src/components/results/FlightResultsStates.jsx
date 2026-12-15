@@ -11,14 +11,43 @@ function SkeletonCard() {
   );
 }
 
+function FlightLegSkeletonHeader() {
+  return (
+    <>
+      <div className="sf-skeleton-leg-heading" aria-hidden="true">
+        <span className="sf-skeleton-block sf-skeleton-leg-title" />
+        <span className="sf-skeleton-block sf-skeleton-leg-date" />
+      </div>
+      <div className="sf-skeleton-sort-tabs" aria-hidden="true">
+        {[0, 1, 2, 3].map((item) => (
+          <span className="sf-skeleton-block" key={item} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function CabinFareSkeleton() {
   return (
     <section className="sf-cabin-section" aria-label="Loading cabin fares">
-      <span className="sf-skeleton-heading" />
+      <span className="sf-skeleton-block sf-cabin-skeleton-title" />
       <div className="sf-cabin-list">
-        {[0, 1, 2].map((item) => <SkeletonCard key={item} />)}
+        {[0, 1, 2].map((item) => (
+          <span className="sf-skeleton-block sf-cabin-skeleton-card" key={item} />
+        ))}
       </div>
     </section>
+  );
+}
+
+export function FareInsightSkeleton() {
+  return (
+    <div className="sf-fare-insight sf-fare-insight-skeleton" aria-hidden="true">
+      <span className="sf-skeleton-block sf-insight-skeleton-chip" />
+      <span className="sf-skeleton-block sf-insight-skeleton-copy" />
+      <span className="sf-skeleton-block sf-insight-skeleton-action" />
+      <span className="sf-skeleton-block sf-insight-skeleton-note" />
+    </div>
   );
 }
 
@@ -45,7 +74,7 @@ export function FlightResultsSkeleton({ roundTrip }) {
     <div className="sf-flight-results-skeleton" role="status" aria-label="Loading flights">
       {legs.map((leg) => (
         <section key={leg} className="sf-skeleton-leg">
-          <span className="sf-skeleton-heading" />
+          <FlightLegSkeletonHeader />
           {[0, 1, 2, 3, 4].map((item) => <SkeletonCard key={item} />)}
         </section>
       ))}

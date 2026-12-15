@@ -19,6 +19,7 @@ export default function CabinFareCards({ fares, activeCabin, onSelect }) {
             <button
               key={name}
               type="button"
+              disabled={!Number.isFinite(fare)}
               aria-pressed={active}
               className={`sf-cabin-card${active ? " is-active" : ""}`}
               onClick={() => onSelect(name)}

@@ -1484,7 +1484,6 @@
   align-items: center;
   gap: 18px;
   padding: 12px 16px;
-  cursor: pointer;
 }
 
 .sf-sticky-legs {
@@ -1549,8 +1548,22 @@
 
 .sf-sticky-total-block {
   display: grid;
+  width: 100%;
   min-width: 0;
   gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sf-sticky-total-block:focus-visible,
+.sf-sticky-expand:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
 }
 
 .sf-sticky-total-block > strong {

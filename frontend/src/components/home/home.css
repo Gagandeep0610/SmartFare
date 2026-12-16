@@ -128,7 +128,9 @@
 
 .sf-home-city-frame--wide {
   width: 100%;
-  height: 160px;
+  height: 175px;
+  overflow: hidden;
+  border-radius: 13px 13px 0 0;
 }
 
 .sf-home-city-frame--round {
@@ -137,13 +139,19 @@
   border-radius: 50%;
 }
 
-.sf-home-city-photo,
 .sf-home-city-fallback {
   display: grid;
   width: 100%;
   height: 100%;
   place-items: center;
+}
+
+.sf-home-city-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
 .sf-home-city-fallback {

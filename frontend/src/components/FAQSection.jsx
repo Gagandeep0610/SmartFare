@@ -7,7 +7,7 @@ const FAQ_ITEMS = [
     category: "Fares & pricing",
     question: "How are SmartFare estimates calculated?",
     answer:
-      "SmartFare uses a deterministic fare engine for route distance, travel date, airline, cabin, fare type, and passenger mix, then adds modelled taxes and fees. These are comparison estimates, not live airline quotes or guaranteed checkout prices.",
+      "Displayed per-adult fares use one deterministic fare engine: route distance, travel date (including days left), airline, cabin, and fare type determine the estimate; passenger mix determines the trip total. Modelled GST, fuel surcharge, and convenience fees are included once. Stops, duration, and time buckets filter or describe flight options but do not change this formula. XGBoost predictions are a separate forecast, not the card, sticky-bar, alert, or history fare. Estimates are not live airline quotes or guaranteed checkout prices.",
   },
   {
     id: "fare-history",

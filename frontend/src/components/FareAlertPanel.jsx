@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BellRing, CheckCircle2, Pause, Play, Trash2 } from "lucide-react";
 import { formatINR } from "../fare/fareEngine.js";
 import ModalShell from "./ui/ModalShell.jsx";
@@ -71,7 +71,6 @@ export default function FareAlertPanel({
   const [loadedState] = useState(readFareAlerts);
   const [alerts, setAlerts] = useState(loadedState.alerts);
   const [targetFare, setTargetFare] = useState("");
-  const [hasChanges, setHasChanges] = useState(false);
   const [storageNotice, setStorageNotice] = useState(loadedState.notice);
   const [formError, setFormError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
@@ -101,22 +100,17 @@ export default function FareAlertPanel({
     (alert) => alert.active && isMatchingAlert(alert) && hasCurrentFare && currentFare <= alert.targetFare,
   );
 
-  useEffect(() => {
-    if (!hasChanges) return;
+  const updateAlerts = (update) => {
+    const nextAlerts = update(alerts);
+    setAlerts(nextAlerts);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextAlerts));
       setStorageNotice("");
       setSaveNotice("Fare alerts saved on this device.");
     } catch {
       setStorageNotice("Fare alerts could not be saved in this browser.");
       setSaveNotice("");
     }
-  }, [alerts, hasChanges]);
-
-  const updateAlerts = (update) => {
-    setAlerts((current) => update(current));
-    setHasChanges(true);
-    setSaveNotice("");
   };
 
   const handleCreateAlert = (event) => {

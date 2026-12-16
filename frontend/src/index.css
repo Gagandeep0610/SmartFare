@@ -3566,7 +3566,9 @@ html {
 }
 
 .sf-search-form .sf-airport-trigger:focus-visible {
-  outline: 0;
+  outline: 2px solid var(--primary, #0284c7);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .sf-airport-city {

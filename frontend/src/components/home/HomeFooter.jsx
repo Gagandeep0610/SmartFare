@@ -46,14 +46,15 @@ export default function HomeFooter({ hasStickyFareBar, onNavigate, onOpenFaq }) 
           <div className="sf-home-footer-column sf-home-footer-about">
             <h2>About</h2>
             <p>Academic project</p>
-            <p>Fare model trained on a 2022 domestic flight dataset</p>
+            <p>XGBoost forecast trained on a 2022 domestic flight dataset</p>
             <p>Built with React, Vite and a Python backend</p>
           </div>
         </div>
 
         <div className="sf-home-footer-disclaimer">
           <p>
-            Fare and trend values are SmartFare model estimates, not live airline prices.
+            Displayed fares use SmartFare’s deterministic fare engine and are not live airline prices.
+            XGBoost trajectory values are separate model forecasts.
             Disruption scores are illustrative; DGCA guidance is educational only.
             Airline names and logos are trademarks of their respective owners. SmartFare
             is not affiliated with any airline.

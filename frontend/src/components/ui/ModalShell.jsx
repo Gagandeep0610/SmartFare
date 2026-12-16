@@ -41,10 +41,15 @@ export default function ModalShell({
   const subtitleId = useId();
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
+  const pendingRef = useRef(isPending);
 
   useLayoutEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+
+  useLayoutEffect(() => {
+    pendingRef.current = isPending;
+  }, [isPending]);
 
   useLayoutEffect(() => {
     const previousFocus = document.activeElement;
@@ -67,7 +72,7 @@ export default function ModalShell({
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        closeRef.current?.();
+        if (!pendingRef.current) closeRef.current?.();
         return;
       }
 
@@ -136,7 +141,13 @@ export default function ModalShell({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p id={subtitleId}>{subtitle}</p>}
           </div>
-          <button type="button" className="sf-modal-close" aria-label="Close dialog" onClick={onClose}>
+          <button
+            type="button"
+            className="sf-modal-close"
+            aria-label="Close dialog"
+            disabled={isPending}
+            onClick={onClose}
+          >
             <X aria-hidden="true" />
           </button>
         </header>

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+﻿import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { INDIAN_AIRPORTS } from "../js/data/airports.js";
 
 const RECENT_STORAGE_KEY = "smartfare_recent_airports_v1";
@@ -85,6 +85,7 @@ export default function AirportCombobox({
   blockedIata = "",
   placeholder = "City, airport or IATA",
   autoOpen = false,
+  onAutoOpenChange,
   onChange,
   onSelectComplete,
   onFocusNext,
@@ -92,31 +93,38 @@ export default function AirportCombobox({
   const uid = useId();
   const listboxId = `${uid}-listbox`;
   const inputRef = useRef(null);
+  const triggerRef = useRef(null);
   const containerRef = useRef(null);
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isManuallyOpen, setIsManuallyOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentAirports, setRecentAirports] = useState(() => loadRecentAirports());
+  const isOpen = autoOpen || isManuallyOpen;
 
   const selectedAirport = useMemo(
     () => INDIAN_AIRPORTS.find((a) => a.iata.toUpperCase() === String(value || "").toUpperCase()) || null,
     [value]
   );
 
-  useEffect(() => {
-    if (autoOpen) {
-      setIsOpen(true);
-      setQuery("");
-      setActiveIndex(0);
-    }
-  }, [autoOpen]);
+  const closeSelector = useCallback(() => {
+    setIsManuallyOpen(false);
+    setQuery("");
+    setActiveIndex(0);
+    onAutoOpenChange?.(false);
+  }, [onAutoOpenChange]);
+
+  const openSelector = useCallback(() => {
+    setIsManuallyOpen(true);
+    setQuery("");
+    setActiveIndex(0);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false);
+        closeSelector();
       }
     };
     document.addEventListener("mousedown", handleOutside);
@@ -125,7 +133,7 @@ export default function AirportCombobox({
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("touchstart", handleOutside);
     };
-  }, [isOpen]);
+  }, [closeSelector, isOpen]);
 
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -186,20 +194,10 @@ export default function AirportCombobox({
     });
   }, [query, rankedResults, recentAirports, popularAirports]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query, isOpen]);
-
   const sameAirportConflict =
     Boolean(selectedAirport?.iata) &&
     Boolean(blockedIata) &&
     selectedAirport.iata.toUpperCase() === String(blockedIata).toUpperCase();
-
-  const openSelector = () => {
-    setIsOpen(true);
-    setQuery("");
-    setActiveIndex(0);
-  };
 
   const handlePickAirport = (airport) => {
     if (!airport) return;
@@ -208,8 +206,8 @@ export default function AirportCombobox({
     if (onChange) {
       onChange(airport.iata, airport);
     }
-    setIsOpen(false);
-    setQuery("");
+    closeSelector();
+    triggerRef.current?.focus();
     if (onSelectComplete) {
       onSelectComplete(airport);
     }
@@ -242,9 +240,10 @@ export default function AirportCombobox({
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
-      setIsOpen(false);
+      closeSelector();
+      triggerRef.current?.focus();
     } else if (e.key === "Tab") {
-      setIsOpen(false);
+      closeSelector();
       if (onFocusNext) {
         onFocusNext();
       }
@@ -256,21 +255,27 @@ export default function AirportCombobox({
       ? `${uid}-opt-${flatSelectableItems[activeIndex].iata}`
       : undefined;
 
-  const renderAirportRow = (airport, idx, compact = false) => {
+  const selectableIndexByIata = useMemo(
+    () => new Map(flatSelectableItems.map((airport, index) => [airport.iata, index])),
+    [flatSelectableItems],
+  );
+
+  const renderAirportRow = (airport, compact = false) => {
     const isSelected = selectedAirport?.iata === airport.iata;
     const isBlocked =
       Boolean(blockedIata) && airport.iata.toUpperCase() === String(blockedIata).toUpperCase();
-    const isActive = flatSelectableItems[activeIndex]?.iata === airport.iata;
+    const optionIndex = selectableIndexByIata.get(airport.iata);
+    const isActive = optionIndex === activeIndex;
 
     return (
       <button
-        key={`${airport.iata}-${idx}`}
+        key={airport.iata}
         id={`${uid}-opt-${airport.iata}`}
         type="button"
         role="option"
         aria-selected={isSelected}
         onClick={() => handlePickAirport(airport)}
-        onMouseEnter={() => setActiveIndex(idx)}
+        onMouseEnter={() => setActiveIndex(optionIndex ?? 0)}
         className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition cursor-pointer border-b border-slate-50 last:border-b-0 ${
           isActive
             ? "bg-sky-50"
@@ -307,17 +312,15 @@ export default function AirportCombobox({
     );
   };
 
-  let runningIndex = 0;
-
   return (
     <div ref={containerRef} className="sf-airport-combobox relative w-full">
-      <div
-        role="combobox"
-        tabIndex={0}
+      <button
+        ref={triggerRef}
+        type="button"
         aria-label={label}
+        aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
-        aria-activedescendant={activeOptionId}
         onClick={openSelector}
         onKeyDown={handleKeyDown}
         className={`sf-airport-trigger w-full rounded-xl border bg-white px-3.5 py-2.5 text-left transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 ${
@@ -342,7 +345,7 @@ export default function AirportCombobox({
             {placeholder}
           </div>
         )}
-      </div>
+      </button>
 
       {sameAirportConflict && (
         <p className="mt-1 text-xs font-bold text-rose-600" role="alert">
@@ -359,16 +362,25 @@ export default function AirportCombobox({
             <input
               ref={inputRef}
               type="text"
+              role="combobox"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
               onKeyDown={handleKeyDown}
               placeholder="Type city, airport, alias (bombay, blr) or IATA..."
               aria-label={`Search ${label} airport`}
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              aria-expanded={isOpen}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
               className="w-full bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
             />
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
+              onClick={closeSelector}
               className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-500 hover:bg-slate-200/70 cursor-pointer shrink-0"
             >
               Esc
@@ -389,9 +401,7 @@ export default function AirportCombobox({
                       Recent Searches
                     </div>
                     {recentAirports.map((airport) => {
-                      const idx = runningIndex;
-                      runningIndex += 1;
-                      return renderAirportRow(airport, idx, true);
+                      return renderAirportRow(airport, true);
                     })}
                   </div>
                 )}
@@ -401,9 +411,7 @@ export default function AirportCombobox({
                     Popular Cities
                   </div>
                   {popularAirports.map((airport) => {
-                    const idx = runningIndex;
-                    runningIndex += 1;
-                    return renderAirportRow(airport, idx, false);
+                    return renderAirportRow(airport);
                   })}
                 </div>
               </>
@@ -416,9 +424,7 @@ export default function AirportCombobox({
                     </div>
                   )}
                   {grp.items.map((airport) => {
-                    const idx = runningIndex;
-                    runningIndex += 1;
-                    return renderAirportRow(airport, idx, false);
+                    return renderAirportRow(airport);
                   })}
                 </div>
               ))

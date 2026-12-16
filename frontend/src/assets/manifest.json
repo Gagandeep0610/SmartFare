@@ -1,7 +1,57 @@
 {
   "airlines": [],
-  "hero": [],
-  "cities": [],
+  "hero": [
+    {
+      "slug": "hero-taj",
+      "src": "/assets/hero/hero-taj.jpg",
+      "w": 1920,
+      "h": 720
+    }
+  ],
+  "cities": [
+    {
+      "slug": "blr",
+      "src": "/assets/cities/blr.jpg",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "del",
+      "src": "/assets/cities/del.jpg",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "bom",
+      "src": "/assets/cities/bom.jpg",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "hyd",
+      "src": "/assets/cities/hyd.jpg.png",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "maa",
+      "src": "/assets/cities/maa.jpg",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "ccu",
+      "src": "/assets/cities/ccu.jpg",
+      "w": 900,
+      "h": 600
+    },
+    {
+      "slug": "goi",
+      "src": "/assets/cities/goi.jpg",
+      "w": 900,
+      "h": 600
+    }
+  ],
   "cabins": [],
   "offers": []
 }

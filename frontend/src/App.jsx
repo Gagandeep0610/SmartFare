@@ -483,7 +483,7 @@ function SmartFiltersSidebar({
             </span>
             <span>
               <span className="block text-sm font-black text-slate-900 leading-none">Smart Filters</span>
-              <span className="block text-xs font-semibold text-sky-700 mt-0.5">Powered by SmartFare AI</span>
+              <span className="block text-xs font-semibold text-sky-700 mt-0.5">Fare-aware filters</span>
             </span>
           </span>
           <span className="text-xs text-slate-500">{openSections.smart ? "⌃" : "⌄"}</span>
@@ -1001,10 +1001,24 @@ const DEFAULT_ROUND_TRIP_FLIGHTS = [
 ];
 
 function getReturnFlights(outboundFlights) {
-  return outboundFlights.slice(0, 3).map((flight, index) => ({
+  const returnCandidates = outboundFlights
+    .map((flight, index) => ({ flight, index, fare: Number(flight.per_adult_inr) }))
+    .sort((left, right) => {
+      const leftFare = Number.isFinite(left.fare) ? left.fare : Number.POSITIVE_INFINITY;
+      const rightFare = Number.isFinite(right.fare) ? right.fare : Number.POSITIVE_INFINITY;
+      return leftFare - rightFare || left.index - right.index;
+    })
+    .slice(0, 3);
+
+  return returnCandidates.map(({ flight }, index) => ({
     ...flight,
     flight_number: index === 0 ? "6E-519" : index === 1 ? "AI-806" : "6E-204",
     airline: index === 0 ? "IndiGo" : index === 1 ? "Air India" : "IndiGo",
+    predicted_fare_inr: null,
+    model_predicted_fare_inr: null,
+    fare_estimate_inr: null,
+    per_adult_inr: null,
+    fare_breakdown: undefined,
     departure_time: index === 0 ? "10:15" : index === 1 ? "15:40" : "20:05",
     arrival_time: index === 0 ? "12:05" : index === 1 ? "20:55" : "22:25",
     duration: index === 0 ? "01h 50m" : index === 1 ? "05h 15m" : "02h 20m",
@@ -1018,6 +1032,30 @@ function getReturnFlights(outboundFlights) {
   }));
 }
 
+function getPerAdultFareEstimate({
+  flight,
+  origin,
+  destination,
+  departureDate,
+  cabin,
+  fareType = "Regular",
+  airlineFilter = "ALL",
+}) {
+  return getTripPricing({
+    origin,
+    destination,
+    departureDate,
+    cabin,
+    fareType,
+    airlineFilter,
+    adults: 1,
+    children: 0,
+    infants: 0,
+    tripType: "one_way",
+    outboundFlight: flight,
+  }).outboundPerAdult;
+}
+
 function getCheapestComboIndices({
   flights,
   origin,
@@ -1029,7 +1067,19 @@ function getCheapestComboIndices({
   airlineFilter = "ALL",
 }) {
   const outboundFlights = Array.isArray(flights) && flights.length > 0 ? flights : DEFAULT_ROUND_TRIP_FLIGHTS;
-  const returnFlights = getReturnFlights(outboundFlights);
+  const returnCandidates = outboundFlights.map((flight) => ({
+    ...flight,
+    per_adult_inr: getPerAdultFareEstimate({
+      flight,
+      origin,
+      destination,
+      departureDate,
+      cabin,
+      fareType,
+      airlineFilter,
+    }),
+  }));
+  const returnFlights = getReturnFlights(returnCandidates);
   let cheapestFare = Number.POSITIVE_INFINITY;
   let indices = { outbound: 0, returnFlight: 0 };
 
@@ -1386,6 +1436,7 @@ function SmartFareInnerApp() {
   const [adults, setAdults] = useState(1);
   const [childrenPax, setChildrenPax] = useState(0);
   const [infantsPax, setInfantsPax] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [fareLockRecord, setFareLockRecord] = useState(() => {
     try {
       const raw = localStorage.getItem("smartfare_locked_fare_v1");
@@ -1413,7 +1464,7 @@ function SmartFareInnerApp() {
     }
   });
   const [fareNotice, setFareNotice] = useState("");
-  const priceLocked = Boolean(fareLockRecord && Date.now() < fareLockRecord.expiresAt);
+  const priceLocked = Boolean(fareLockRecord && nowTick < fareLockRecord.expiresAt);
   const [fareAlertsOpen, setFareAlertsOpen] = useState(false);
   const [fareHistoryOpen, setFareHistoryOpen] = useState(false);
   const closeFareHistory = useCallback(() => {
@@ -1437,13 +1488,15 @@ function SmartFareInnerApp() {
     setBookingConfirmation(null);
     setActiveTab("bookings");
   }, [setActiveTab, setSelectedFlight, setBookingConfirmation]);
-  const [passengerForm, setPassengerForm] = useState({ passenger_names: [], passenger_email: "" });
+  const [passengerForm, setPassengerForm] = useState(() => ({
+    passenger_names: token && user ? [user.name || ""] : [],
+    passenger_email: token && user ? user.email || "" : "",
+  }));
   const [bookingStatus, setBookingStatus] = useState("");
   const [bookings, setBookings] = useState([]);
   const [bookingsError, setBookingsError] = useState("");
 
   const [smsAlert, setSmsAlert] = useState(null);
-  const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
     if (!travellerPopoverOpen) return undefined;
@@ -1528,25 +1581,15 @@ function SmartFareInnerApp() {
 
   useEffect(() => {
     if (token) {
-      fetchBookings(token);
-      if (user) {
-        setPassengerForm((p) => ({
-          passenger_names: p.passenger_names?.length ? p.passenger_names : [user.name || ""],
-          passenger_email: p.passenger_email || user.email || "",
-        }));
-      }
-    } else {
-      setBookings([]);
-      setBookingsError("");
+      void Promise.resolve().then(() => fetchBookings(token));
     }
   }, [token]);
 
   async function fetchBookings(t) {
-    setBookings([]);
-    setBookingsError("");
     try {
       const d = await apiRequest("/api/bookings", { token: t });
       setBookings(d.bookings || []);
+      setBookingsError("");
     } catch (err) {
       setBookings([]);
       setBookingsError(err.message || "Bookings could not be loaded.");
@@ -1649,9 +1692,25 @@ function SmartFareInnerApp() {
       });
       if (requestId !== searchRequestId.current) return;
       const resultFlights = Array.isArray(d.flights) ? d.flights : [];
-      setFlights(resultFlights);
+      const fareSortedFlights = resultFlights
+        .map((flight, index) => ({
+          flight,
+          index,
+          fare: getPerAdultFareEstimate({
+            flight,
+            origin: requestOrigin,
+            destination: requestDestination,
+            departureDate: requestDepartureDate,
+            cabin: f.travel_class || "Economy",
+            fareType,
+            airlineFilter: f.airline_filter || "ALL",
+          }),
+        }))
+        .sort((left, right) => left.fare - right.fare || left.index - right.index)
+        .map(({ flight }) => flight);
+      setFlights(fareSortedFlights);
       const cheapestCombo = getCheapestComboIndices({
-        flights: resultFlights,
+        flights: fareSortedFlights,
         origin: requestOrigin,
         destination: requestDestination,
         departureDate: requestDepartureDate,
@@ -1938,8 +1997,14 @@ function SmartFareInnerApp() {
       const ep = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const body = authMode === "login" ? { email: authForm.email, password: authForm.password } : authForm;
       const d = await apiRequest(ep, { method: "POST", body });
+      setBookings([]);
+      setBookingsError("");
       setToken(d.access_token);
       setUser(d.user);
+      setPassengerForm((previous) => ({
+        passenger_names: previous.passenger_names?.length ? previous.passenger_names : [d.user.name || ""],
+        passenger_email: previous.passenger_email || d.user.email || "",
+      }));
       localStorage.setItem("smartfare_token", d.access_token);
       localStorage.setItem("smartfare_user", JSON.stringify(d.user));
       setAuthMsg("Signed in as " + d.user.name);
@@ -1957,6 +2022,7 @@ function SmartFareInnerApp() {
     localStorage.removeItem("smartfare_token");
     localStorage.removeItem("smartfare_user");
     setBookings([]);
+    setBookingsError("");
   }
 
   async function handleConfirmBooking(e) {
@@ -2102,7 +2168,10 @@ function SmartFareInnerApp() {
     });
     return {
       ...f,
-      predicted_fare_inr: legPricing.grandTotal,
+      model_predicted_fare_inr: Number.isFinite(Number(f.predicted_fare_inr))
+        ? Number(f.predicted_fare_inr)
+        : null,
+      fare_estimate_inr: legPricing.grandTotal,
       per_adult_inr: legPricing.outboundPerAdult,
       fare_breakdown: legPricing.breakdown,
     };
@@ -2352,10 +2421,9 @@ function SmartFareInnerApp() {
   const lockedFarePricing = tripType === "round_trip" ? tripPricing : oneWayPricing;
   const currentFareForHistory = fareAlertPricing.currentCheapestFare;
 
-  const fareHistoryPoints = useMemo(() => {
-    if (!shiftIsoDate(departureDate, 0)) return [];
-
-    return FARE_HISTORY_WINDOWS.map(({ offset, label }) => {
+  const fareHistoryPoints = !shiftIsoDate(departureDate, 0)
+    ? []
+    : FARE_HISTORY_WINDOWS.map(({ offset, label }) => {
       const trendDepartureDate = shiftIsoDate(departureDate, offset);
       if (!trendDepartureDate) return null;
 
@@ -2382,24 +2450,6 @@ function SmartFareInnerApp() {
         ? { label, travelDate: trendDepartureDate, fare }
         : null;
     }).filter(Boolean);
-  }, [
-    activeCabin,
-    activeDestination,
-    activeOrigin,
-    adults,
-    childrenPax,
-    currentFareForHistory,
-    departureDate,
-    fareType,
-    infantsPax,
-    availableFareFlights,
-    returnDate,
-    selectedAirlineFilter,
-    selectedOutboundFlight,
-    selectedReturnFlight,
-    comboReturnFlights,
-    tripType,
-  ]);
 
   const inputSignature = JSON.stringify({
     o: activeOrigin,
@@ -2428,80 +2478,77 @@ function SmartFareInnerApp() {
     }
     setFareLockRecord(null);
     setFareNotice(notice);
-  }, []);
+  }, [setFareNotice]);
 
   useEffect(() => {
     const searchJustFinished = previousSearchingRef.current && !searching;
     previousSearchingRef.current = searching;
+    if (lockReleaseHandledRef.current) {
+      lockReleaseHandledRef.current = false;
+      return;
+    }
     if (!fareLockRecord) return;
 
-    if (Date.now() >= fareLockRecord.expiresAt) {
-      releaseFareLock("Price lock expired after 15 minutes.");
-      return;
-    }
-    if (hasSearched && fareLockRecord.signature !== inputSignature) {
-      releaseFareLock("Search changed, lock released.");
-      return;
-    }
-    if (!searchJustFinished || !hasSearched) return;
-
-    const lockedOutboundIndex = comboFlights.findIndex((flight) => matchesLockedFlight(
-      flight,
-      fareLockRecord.outboundFlightId,
-      fareLockRecord.outboundFlightNumber,
-    ));
-    const lockedReturnIndex = tripType === "round_trip"
-      ? comboReturnFlights.findIndex((flight) => matchesLockedFlight(
-          flight,
-          fareLockRecord.returnFlightId,
-          fareLockRecord.returnFlightNumber,
-        ))
-      : 0;
-    if (lockedOutboundIndex < 0 || lockedReturnIndex < 0) {
-      releaseFareLock("Locked flights are no longer available");
+    if (skipLockedSelectionCheckRef.current) {
+      skipLockedSelectionCheckRef.current = false;
       return;
     }
 
-    skipLockedSelectionCheckRef.current = true;
-    setSelectedOutIdx(lockedOutboundIndex);
-    setSelectedRetIdx(lockedReturnIndex);
-    setFareNotice("Your fare lock is still active");
+    let releaseMessage = "";
+    let lockedSelection = null;
+    if (nowTick >= fareLockRecord.expiresAt) {
+      releaseMessage = "Price lock expired after 15 minutes.";
+    } else if (hasSearched && fareLockRecord.signature !== inputSignature) {
+      releaseMessage = "Search changed, lock released.";
+    } else if (searchJustFinished && hasSearched) {
+      const lockedOutboundIndex = comboFlights.findIndex((flight) => matchesLockedFlight(
+        flight,
+        fareLockRecord.outboundFlightId,
+        fareLockRecord.outboundFlightNumber,
+      ));
+      const lockedReturnIndex = tripType === "round_trip"
+        ? comboReturnFlights.findIndex((flight) => matchesLockedFlight(
+            flight,
+            fareLockRecord.returnFlightId,
+            fareLockRecord.returnFlightNumber,
+          ))
+        : 0;
+      if (lockedOutboundIndex < 0 || lockedReturnIndex < 0) {
+        releaseMessage = "Locked flights are no longer available";
+      } else {
+        lockedSelection = { outboundIndex: lockedOutboundIndex, returnIndex: lockedReturnIndex };
+      }
+    } else if (hasSearched && !searching) {
+      const outbound = comboFlights[selectedOutIdx];
+      const returnFlight = comboReturnFlights[selectedRetIdx];
+      if (
+        !matchesLockedFlight(outbound, fareLockRecord.outboundFlightId, fareLockRecord.outboundFlightNumber) ||
+        (tripType === "round_trip" &&
+          !matchesLockedFlight(returnFlight, fareLockRecord.returnFlightId, fareLockRecord.returnFlightNumber))
+      ) {
+        releaseMessage = "Selection changed, lock released.";
+      }
+    }
+
+    if (!releaseMessage && !lockedSelection) return undefined;
+    const timeoutId = window.setTimeout(() => {
+      if (releaseMessage) {
+        releaseFareLock(releaseMessage);
+        return;
+      }
+      skipLockedSelectionCheckRef.current = true;
+      setSelectedOutIdx(lockedSelection.outboundIndex);
+      setSelectedRetIdx(lockedSelection.returnIndex);
+      setFareNotice("Your fare lock is still active");
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
   }, [
     comboFlights,
     comboReturnFlights,
     fareLockRecord,
     hasSearched,
     inputSignature,
-    searching,
-    tripType,
-    releaseFareLock,
-  ]);
-
-  useEffect(() => {
-    if (lockReleaseHandledRef.current) {
-      lockReleaseHandledRef.current = false;
-      return;
-    }
-    if (skipLockedSelectionCheckRef.current) {
-      skipLockedSelectionCheckRef.current = false;
-      return;
-    }
-    if (!fareLockRecord || !hasSearched || searching) return;
-
-    const outbound = comboFlights[selectedOutIdx];
-    const returnFlight = comboReturnFlights[selectedRetIdx];
-    if (
-      !matchesLockedFlight(outbound, fareLockRecord.outboundFlightId, fareLockRecord.outboundFlightNumber) ||
-      (tripType === "round_trip" &&
-        !matchesLockedFlight(returnFlight, fareLockRecord.returnFlightId, fareLockRecord.returnFlightNumber))
-    ) {
-      releaseFareLock("Selection changed, lock released.");
-    }
-  }, [
-    comboFlights,
-    comboReturnFlights,
-    fareLockRecord,
-    hasSearched,
+    nowTick,
     searching,
     selectedOutIdx,
     selectedRetIdx,
@@ -2514,7 +2561,7 @@ function SmartFareInnerApp() {
     : 0;
   const formattedLockTimer = `${String(Math.floor(remainingLockSec / 60)).padStart(2, "0")}:${String(remainingLockSec % 60).padStart(2, "0")}`;
 
-  const handleTogglePriceLock = () => {
+  const handleTogglePriceLock = (event) => {
     if (fareValidationError) {
       setFareNotice(fareValidationError);
       return;
@@ -2530,10 +2577,11 @@ function SmartFareInnerApp() {
       setFareNotice("Price lock released.");
       return;
     }
+    const lockedAt = window.performance.timeOrigin + event.timeStamp;
     const record = {
       signature: inputSignature,
-      lockedAt: Date.now(),
-      expiresAt: Date.now() + 15 * 60 * 1000,
+      lockedAt,
+      expiresAt: lockedAt + 15 * 60 * 1000,
       outboundFlightId: lockFlightId(selectedOutboundFlight),
       outboundFlightNumber: String(selectedOutboundFlight?.flight_number || ""),
       returnFlightId: tripType === "round_trip" ? lockFlightId(selectedReturnFlight) : "",
@@ -2565,7 +2613,7 @@ function SmartFareInnerApp() {
   const isRoundTripBooking = Boolean(selectedFlight?.isRoundTrip);
   const bookingTotal = isRoundTripBooking
     ? tripPricing.grandTotal
-    : Number(selectedFlight?.predicted_fare_inr || 0);
+    : Number(selectedFlight?.fare_estimate_inr || 0);
   const bookingPerAdult = isRoundTripBooking
     ? tripPricing.roundTripPerAdult
     : Number(selectedFlight?.per_adult_inr || 0);
@@ -2959,6 +3007,7 @@ function SmartFareInnerApp() {
                         value={destination}
                         blockedIata={origin}
                         autoOpen={autoOpenTo}
+                        onAutoOpenChange={setAutoOpenTo}
                         onChange={(code) => {
                           setDestination(code);
                           setSearchForm((previous) => ({ ...previous, destination_city: cityNameFor(code) }));
@@ -3323,7 +3372,7 @@ function SmartFareInnerApp() {
                     onClick={() => document.getElementById("smartfare-highlights")?.scrollIntoView({ behavior: "smooth" })}
                   >
                     <TrendingUp aria-hidden="true" />
-                    <span><strong>Fare prediction</strong><small>Buy now or wait?</small></span>
+                    <span><strong>Fare trends</strong><small>Compare estimated prices</small></span>
                   </button>
                   <button
                     type="button"
@@ -3360,6 +3409,9 @@ function SmartFareInnerApp() {
                     Fare Trajectory ({cityNameFor(searchForm.source_city)} → {cityNameFor(searchForm.destination_city)})
                   </h3>
                 </div>
+                <p className="mb-3 text-xs text-slate-600">
+                  XGBoost forecast for the route; separate from deterministic fare-engine estimates shown on flight cards.
+                </p>
                 <Suspense fallback={<ChartLoadingFallback />}>
                   <FareTrajectoryChart trajectory={trajectory} />
                 </Suspense>
@@ -3544,7 +3596,7 @@ function SmartFareInnerApp() {
                                     destinationAirportName={destinationAirport?.name}
                                     farePerAdult={flight.per_adult_inr}
                                     fareBreakdown={flight.fare_breakdown || flight.breakdown || []}
-                                    fareTotal={flight.predicted_fare_inr}
+                                    fareTotal={flight.fare_estimate_inr}
                                     cabin={activeCabin}
                                     selected={index === selectedOutIdx}
                                     expanded={openOneWayDetails === flightNumber}
@@ -3594,10 +3646,10 @@ function SmartFareInnerApp() {
                           </div>
                           <div className="flex items-center gap-2 text-xs font-semibold">
                             <span className="rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1">
-                              XGBoost R² 0.945
+                              Deterministic estimate
                             </span>
                             <span className="rounded-lg bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1">
-                              INR Fare Forecast
+                              Taxes and fees included
                             </span>
                           </div>
                         </div>

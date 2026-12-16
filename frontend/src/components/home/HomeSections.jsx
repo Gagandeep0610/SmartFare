@@ -123,9 +123,12 @@ function HomeFare({ entry, prefix = "" }) {
   return <>{prefix}{formatINR(entry.fare)}</>;
 }
 
-function HomeCityImage({ iata, cityName, variant }) {
+function HomeCityImage({ iata, fallbackIata, cityName, variant }) {
   const manifest = useAssetManifest();
-  const asset = manifest.cities.find((entry) => entry.slug === iata.toLowerCase());
+  const primarySlug = (iata || "").toLowerCase();
+  const fallbackSlug = (fallbackIata || "").toLowerCase();
+  const asset = manifest.cities.find((entry) => entry.slug === primarySlug)
+    || manifest.cities.find((entry) => entry.slug === fallbackSlug);
   const imageAsset = asset
     ? {
         ...asset,
@@ -133,7 +136,7 @@ function HomeCityImage({ iata, cityName, variant }) {
         h: asset.h || (variant === "wide" ? 160 : 72),
       }
     : undefined;
-  const fallbackText = variant === "round" ? iata : cityName;
+  const fallbackText = variant === "round" ? (iata || fallbackIata) : cityName;
   const fallback = (
     <div
       className={`sf-home-city-fallback sf-home-city-fallback--${variant}`}
@@ -183,6 +186,7 @@ export function PopularRoutesSection({
     [context],
   );
   const { entries, retryFare } = useFareEntries(configs, isNearViewport, getReturnFlights);
+  const manifest = useAssetManifest();
 
   return (
     <section
@@ -194,49 +198,65 @@ export function PopularRoutesSection({
       <SectionHeading
         id="popular-routes-heading"
         title="Popular routes"
-        description="Explore modelled round-trip fares across India’s busiest city pairs."
+        description="Explore fare-engine estimates across India’s busiest city pairs."
       />
       <div className="sf-home-route-track">
-        {HOME_ROUTES.map((route, index) => {
-          const config = configs[index];
-          const entry = entries[getHomeFareKey(config)];
-          return (
-            <article className="sf-popular-route-card card" key={`${route.from}-${route.to}`}>
-              <button
-                type="button"
-                className="sf-popular-route-action"
-                onClick={() => onSelectRoute(route, config)}
-                aria-label={`Search round trip from ${config.sourceCity} to ${config.destinationCity}`}
-              >
-                <HomeCityImage
-                  iata={route.to}
-                  cityName={config.destinationCity}
-                  variant="wide"
-                />
-                <span className="sf-popular-route-copy">
-                  <strong className="sf-popular-route-name">
-                    {config.sourceCity} <span aria-hidden="true">→</span> {config.destinationCity}
-                  </strong>
-                  <span className="sf-popular-route-meta">Round trip · 1 Adult · Economy</span>
-                  <span className="sf-popular-route-fare">
-                    <strong><HomeFare entry={entry} prefix="From " /> /adult</strong>
-                    <span>Model estimate</span>
-                  </span>
-                </span>
-              </button>
-              {entry?.status === "error" && (
+        {(() => {
+          const usedSlugs = new Set();
+          const cityAssets = new Map(manifest.cities.map((asset) => [asset.slug, asset]));
+          return HOME_ROUTES.map((route, index) => {
+            const candidates = [route.to, route.from]
+              .map((iata) => cityAssets.get((iata || "").toLowerCase()))
+              .filter(Boolean);
+            const cityAsset = candidates.find((asset) => !usedSlugs.has(asset.slug))
+              || candidates[0];
+            const chosenIata = cityAsset?.slug.toUpperCase() || route.to;
+            const fallbackIata = chosenIata === route.to ? route.from : route.to;
+            if (cityAsset) usedSlugs.add(cityAsset.slug);
+            const config = configs[index];
+            const entry = entries[getHomeFareKey(config)];
+            const imageCityName = chosenIata.toLowerCase() === route.from.toLowerCase()
+              ? config.sourceCity
+              : config.destinationCity;
+            return (
+              <article className="sf-popular-route-card card" key={`${route.from}-${route.to}`}>
                 <button
                   type="button"
-                  className="sf-home-retry"
-                  onClick={() => retryFare(config)}
-                  aria-label={`Retry fare estimate for ${config.sourceCity} to ${config.destinationCity}`}
+                  className="sf-popular-route-action"
+                  onClick={() => onSelectRoute(route, config)}
+                  aria-label={`Search round trip from ${config.sourceCity} to ${config.destinationCity}`}
                 >
-                  Retry estimate
+                  <HomeCityImage
+                    iata={chosenIata}
+                    fallbackIata={fallbackIata}
+                    cityName={imageCityName}
+                    variant="wide"
+                  />
+                  <span className="sf-popular-route-copy">
+                    <strong className="sf-popular-route-name">
+                      {config.sourceCity} <span aria-hidden="true">→</span> {config.destinationCity}
+                    </strong>
+                    <span className="sf-popular-route-meta">Round trip · 1 Adult · Economy</span>
+                    <span className="sf-popular-route-fare">
+                      <strong><HomeFare entry={entry} prefix="From " /> /adult</strong>
+                      <span>Fare-engine estimate</span>
+                    </span>
+                  </span>
                 </button>
-              )}
-            </article>
-          );
-        })}
+                {entry?.status === "error" && (
+                  <button
+                    type="button"
+                    className="sf-home-retry"
+                    onClick={() => retryFare(config)}
+                    aria-label={`Retry fare estimate for ${config.sourceCity} to ${config.destinationCity}`}
+                  >
+                    Retry estimate
+                  </button>
+                )}
+              </article>
+            );
+          });
+        })()}
       </div>
     </section>
   );
@@ -329,7 +349,6 @@ export function SmartPicksSection({
     [activeTab, context, cityNameFor],
   );
   const { entries, retryFare } = useFareEntries(configs, isNearViewport, getReturnFlights);
-
   const cards = groups.map((group) => {
     const available = group.variants
       .map((config) => ({ config, entry: entries[getHomeFareKey(config)] }))
@@ -355,8 +374,8 @@ export function SmartPicksSection({
     >
       <SectionHeading
         id="smart-picks-heading"
-        title="Smart picks from the fare model"
-        description="Compare dates and cabins using SmartFare’s route estimates."
+        title="Smart picks by estimated fare"
+        description="Compare dates and cabins using SmartFare’s deterministic fare engine."
       />
       <div className="sf-pick-tabs" role="tablist" aria-label="Smart fare picks">
         {PICK_TABS.map((tab) => (
@@ -400,7 +419,7 @@ export function SmartPicksSection({
                   Retry estimate
                 </button>
               )}
-              <span className="sf-home-estimate-chip">Model estimate</span>
+              <span className="sf-home-estimate-chip">Fare-engine estimate</span>
               <button
                 type="button"
                 className="sf-home-view-flights"
@@ -414,7 +433,7 @@ export function SmartPicksSection({
         })}
       </div>
       <p className="sf-home-footnote">
-        Fares are estimates from the SmartFare model, not live airline prices.
+        Fares are deterministic estimates, not live airline prices.
       </p>
     </section>
   );
@@ -474,7 +493,6 @@ export function FlightsFromCitySection({
     [context],
   );
   const { entries, retryFare } = useFareEntries(configs, isNearViewport, getReturnFlights);
-
   return (
     <section
       ref={sectionRef}

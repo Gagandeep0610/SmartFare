@@ -90,7 +90,7 @@ export default function StickyFareBar({
 
   return (
     <div className={`sf-sticky-bar${expanded ? " is-expanded" : ""}${disabled ? " is-disabled" : ""}`}>
-      <div className="sf-sticky-bar-header" onClick={() => setExpanded((open) => !open)}>
+      <div className="sf-sticky-bar-header">
         <div className="sf-sticky-legs">
           <FareLegSummary
             label="Departure"
@@ -115,12 +115,19 @@ export default function StickyFareBar({
           )}
         </div>
 
-        <div className="sf-sticky-total-block">
+        <button
+          type="button"
+          className="sf-sticky-total-block"
+          aria-label={`${expanded ? "Collapse" : "Expand"} fare details. Grand total ${formatINR(grandTotal)} for ${passengerCount} traveller${passengerCount === 1 ? "" : "s"}`}
+          aria-expanded={expanded}
+          aria-controls={`${tabsId}-details`}
+          onClick={() => setExpanded((open) => !open)}
+        >
           <strong>{formatINR(totalPerAdult)}<small>/adult</small></strong>
           <span>Grand total {formatINR(grandTotal)} for {passengerCount} traveller{passengerCount === 1 ? "" : "s"}</span>
-        </div>
+        </button>
 
-        <div className="sf-sticky-actions" onClick={(event) => event.stopPropagation()}>
+        <div className="sf-sticky-actions">
           <button
             type="button"
             className="sf-sticky-book btn-grad"
@@ -145,17 +152,15 @@ export default function StickyFareBar({
           className="sf-sticky-expand"
           aria-label={expanded ? "Collapse fare details" : "Expand fare details"}
           aria-expanded={expanded}
-          onClick={(event) => {
-            event.stopPropagation();
-            setExpanded((open) => !open);
-          }}
+          aria-controls={`${tabsId}-details`}
+          onClick={() => setExpanded((open) => !open)}
         >
           {expanded ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
         </button>
       </div>
 
       {expanded && (
-        <div className="sf-sticky-expanded-panel" onClick={(event) => event.stopPropagation()}>
+        <div id={`${tabsId}-details`} className="sf-sticky-expanded-panel">
           {roundTrip && (
             <div
               className="sf-sticky-leg-tabs"

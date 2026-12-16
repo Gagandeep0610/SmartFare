@@ -28,7 +28,7 @@ export default function FareInsightStrip({ points, currentFare, onViewTrend, onS
           <BellRing aria-hidden="true" /> Set alert
         </button>
       )}
-      <small>Estimated by the fare model; not live airline prices</small>
+      <small>Estimated by the deterministic fare engine; not live airline prices</small>
     </section>
   );
 }

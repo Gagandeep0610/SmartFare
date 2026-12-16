@@ -72,7 +72,26 @@ export function calculateHomeFare(config, flights, getReturnFlights) {
   if (fareEstimates.has(key)) return fareEstimates.get(key);
 
   const roundTrip = config.tripType === "round_trip";
-  const returnFlights = roundTrip ? getReturnFlights(flights) : [];
+  const outboundFlights = flights
+    .map((flight, index) => ({
+      flight,
+      index,
+      fare: getTripPricing({
+        origin: config.from,
+        destination: config.to,
+        departureDate: config.departureDate,
+        cabin: config.cabin,
+        fareType: config.fareType,
+        adults: 1,
+        children: 0,
+        infants: 0,
+        tripType: "one_way",
+        outboundFlight: flight,
+      }).outboundPerAdult,
+    }))
+    .sort((left, right) => left.fare - right.fare || left.index - right.index)
+    .map(({ flight, fare }) => ({ ...flight, per_adult_inr: fare }));
+  const returnFlights = roundTrip ? getReturnFlights(outboundFlights) : [];
   const pricing = getTripPricing({
     origin: config.from,
     destination: config.to,
@@ -85,9 +104,9 @@ export function calculateHomeFare(config, flights, getReturnFlights) {
     infants: 0,
     airlineFilter: config.airlineFilter,
     tripType: config.tripType,
-    outboundFlight: flights[0],
+    outboundFlight: outboundFlights[0],
     returnFlight: roundTrip ? returnFlights[0] : undefined,
-    availableOutboundFlights: flights,
+    availableOutboundFlights: outboundFlights,
     ...(roundTrip ? { availableReturnFlights: returnFlights } : {}),
   });
 

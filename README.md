@@ -10,7 +10,7 @@ Full-stack flight fare search, fare trajectory tracking, PNR booking, and DGCA p
 - **Fare Trajectory Analysis:** Switch fare day modes and view fare movement trends before booking.
 - **Fare Summary & Price Lock:** Keep a trip-aware sticky fare summary visible on the Flights tab and lock its fare for 15 minutes; route, date, passenger, cabin, airline, or filter changes release the lock.
 - **Fare Alerts & Price Watchlist:** Create, pause, and delete browser-saved INR target alerts for a selected route, airline, and trip type, with live fare threshold indicators.
-- **Fare History & Price Trend:** Review deterministic fare estimates around the selected departure date with minimum, average, current fare, and trend-low signals.
+- **Fare Estimates & History:** Flight cards, sticky totals, cabin cards, alerts, and history use the shared deterministic frontend fare engine, including its modelled taxes and fees. Backend XGBoost predictions are a separate route-trajectory forecast and are not substituted for displayed fares.
 - **User Auth & Bookings:** Register/login, book flights with generated PNRs, view bookings under *My Bookings*, download PDF tickets, and cancel bookings.
 - **DGCA Delay & Disruption Guidance:** Get passenger rights and compensation guidance based on delay duration and scenario.
 - **Production-Safe API Handling:** Client-side API_BASE validation ensures reliable backend routing in production builds.

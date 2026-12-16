@@ -3034,7 +3034,12 @@ html {
 
 .sf-hero-background-overlay {
   z-index: 1;
-  background: var(--overlay-hero);
+  background: linear-gradient(
+    180deg,
+    rgba(10, 20, 45, 0.55),
+    rgba(10, 20, 45, 0.3) 50%,
+    rgba(10, 20, 45, 0.55)
+  );
   pointer-events: none;
 }
 

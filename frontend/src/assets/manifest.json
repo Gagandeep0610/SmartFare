@@ -2,12 +2,8 @@
   "airlines": [],
   "hero": [
     {
-      "slug": "hero-taj",
-      "src": "/assets/hero/hero-taj-1621.webp",
-      "src640": "/assets/hero/hero-taj-640.webp",
-      "src960": "/assets/hero/hero-taj-960.webp",
-      "w": 1621,
-      "h": 608
+      "slug": "hero-flight",
+      "src": "/assets/hero/hero-flight.jpg"
     }
   ],
   "cities": [

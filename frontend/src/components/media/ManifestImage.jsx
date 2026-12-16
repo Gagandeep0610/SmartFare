@@ -7,6 +7,7 @@ export default function ManifestImage({
   fallback = null,
   loading = "lazy",
   decoding = "async",
+  fetchPriority = "auto",
   srcSet,
   sizes,
 }) {
@@ -27,6 +28,7 @@ export default function ManifestImage({
       height={asset.h || undefined}
       loading={loading}
       decoding={decoding}
+      fetchPriority={fetchPriority}
       className={className}
       onError={() => setFailedSource(asset.src)}
       onLoad={(event) => {

@@ -23,14 +23,16 @@ function TicketLeg({ leg, booking, confirmation, cityNameFor, airportCodeFor, co
   const sourceCode = airportCodeFor?.(source) || source;
   const destinationCode = airportCodeFor?.(destination) || destination;
   const airline = String(flight.airline || booking?.airline || "SmartFare demo").replace(/_/g, " ");
-  const flightNumber = flight.flight_id || flight.flight_code || flight.flight_number || booking?.flight_code || "SF-101";
+  const flightNumber = flight.flight_number || flight.flight_code || flight.flight_id || booking?.flight_code || "SF-101";
   const passenger = confirmation?.passengerName || booking?.passenger_name || "Passenger";
   const cabin = confirmation?.cabin || flight.travel_class || booking?.travel_class || "Economy";
   const departureDate = leg.date || booking?.departure_date;
   const departureTime = flight.departure_time || booking?.departure_time || "Schedule unavailable";
   const arrivalTime = flight.arrival_time || booking?.arrival_time || "Schedule unavailable";
   const perAdult = Number(leg.perAdultFare ?? flight.per_adult_inr ?? booking?.predicted_fare_inr);
-  const total = Number(confirmation?.total ?? booking?.predicted_fare_inr);
+  const totalValue = confirmation?.total ?? booking?.total_fare_inr ?? booking?.predicted_fare_inr;
+  const total = totalValue == null ? Number.NaN : Number(totalValue);
+  const hasBookedTotal = confirmation?.total != null || booking?.total_fare_inr != null;
   const city = (code) => cityNameFor?.(airportCodeFor?.(code) || code) || code || "—";
 
   return (
@@ -77,7 +79,7 @@ function TicketLeg({ leg, booking, confirmation, cityNameFor, airportCodeFor, co
         <strong className="sf-ticket-pnr">{booking?.pnr || "—"}</strong>
         <span className="sf-ticket-status">{booking?.status || "CONFIRMED"} <Check aria-hidden="true" /></span>
         <div className="sf-ticket-total">
-          <small>{confirmation ? "TRIP TOTAL" : "FARE ESTIMATE"}</small>
+          <small>{hasBookedTotal ? "TRIP TOTAL" : "FARE ESTIMATE"}</small>
           <strong>{Number.isFinite(total) ? formatINR(total) : "—"}</strong>
         </div>
       </aside>
@@ -98,9 +100,21 @@ export default function TicketCard({
   const printRootRef = useRef(null);
   const [copyMessage, setCopyMessage] = useState("");
   const compact = variant === "compact";
+  const storedItinerary = Array.isArray(booking?.itinerary) ? booking.itinerary : [];
   const legs = Array.isArray(confirmation?.legs) && confirmation.legs.length > 0
     ? confirmation.legs
-    : [{ flight: booking, date: booking?.departure_date, perAdultFare: booking?.predicted_fare_inr }];
+    : storedItinerary.length > 0
+      ? storedItinerary.map((leg) => ({
+          flight: leg.flight,
+          date: leg.date,
+          perAdultFare: leg.per_adult_fare_inr,
+        }))
+      : [{ flight: booking, date: booking?.departure_date, perAdultFare: booking?.predicted_fare_inr }];
+  const tripTypeLabel = booking?.trip_type === "round_trip"
+    ? "Round trip"
+    : booking?.trip_type === "one_way"
+      ? "One way"
+      : "";
 
   async function copyPnr() {
     try {
@@ -127,10 +141,19 @@ export default function TicketCard({
 
   return (
     <div className={`sf-ticket-print-root${compact ? " is-compact" : ""}`} ref={printRootRef}>
+      {!confirmation && (tripTypeLabel || booking?.passenger_count) && (
+        <p className="sf-ticket-trip-summary">
+          {tripTypeLabel}
+          {tripTypeLabel && booking?.passenger_count ? " · " : ""}
+          {booking?.passenger_count
+            ? `${booking.passenger_count} traveller${booking.passenger_count === 1 ? "" : "s"}`
+            : ""}
+        </p>
+      )}
       <div className="sf-ticket-stack">
         {legs.map((leg, index) => (
           <TicketLeg
-            key={`${booking?.pnr || "ticket"}-${leg.flight?.flight_id || index}`}
+            key={`${booking?.pnr || "ticket"}-${leg.flight?.flight_id || "flight"}-${index}`}
             leg={leg}
             booking={booking}
             confirmation={confirmation}

@@ -3,53 +3,55 @@
   "hero": [
     {
       "slug": "hero-taj",
-      "src": "/assets/hero/hero-taj.jpg",
-      "w": 1920,
-      "h": 720
+      "src": "/assets/hero/hero-taj-1621.webp",
+      "src640": "/assets/hero/hero-taj-640.webp",
+      "src960": "/assets/hero/hero-taj-960.webp",
+      "w": 1621,
+      "h": 608
     }
   ],
   "cities": [
     {
       "slug": "blr",
-      "src": "/assets/cities/blr.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/blr.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "del",
-      "src": "/assets/cities/del.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/del.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "bom",
-      "src": "/assets/cities/bom.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/bom.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "hyd",
-      "src": "/assets/cities/hyd.jpg.png",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/hyd.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "maa",
-      "src": "/assets/cities/maa.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/maa.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "ccu",
-      "src": "/assets/cities/ccu.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/ccu.webp",
+      "w": 800,
+      "h": 533
     },
     {
       "slug": "goi",
-      "src": "/assets/cities/goi.jpg",
-      "w": 900,
-      "h": 600
+      "src": "/assets/cities/goi.webp",
+      "w": 800,
+      "h": 533
     }
   ],
   "cabins": [],

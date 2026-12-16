@@ -4,17 +4,23 @@ import { getDaysUntilDeparture, getTripPricing } from "../../fare/fareEngine.js"
 const flightRequests = new Map();
 const fareEstimates = new Map();
 
+function buildSearchPayload(config) {
+  return {
+    source_city: config.sourceCity,
+    destination_city: config.destinationCity,
+    departure_time: config.departureTime,
+    arrival_time: config.arrivalTime,
+    travel_class: config.cabin,
+    days_left: getDaysUntilDeparture(config.requestDepartureDate || config.departureDate),
+    airline_filter: config.airlineFilter || "ALL",
+    max_stops: config.maxStops === "" || config.maxStops == null
+      ? null
+      : Number(config.maxStops),
+  };
+}
+
 function requestKey(config) {
-  return JSON.stringify([
-    config.from,
-    config.to,
-    config.departureDate,
-    config.cabin,
-    config.departureTime,
-    config.arrivalTime,
-    config.airlineFilter,
-    config.maxStops,
-  ]);
+  return JSON.stringify(buildSearchPayload(config));
 }
 
 export function getHomeFareKey(config) {
@@ -41,18 +47,7 @@ export function fetchHomeFlights(config) {
 
   const request = apiRequest("/api/flights/search", {
     method: "POST",
-    body: {
-      source_city: config.sourceCity,
-      destination_city: config.destinationCity,
-      departure_time: config.departureTime,
-      arrival_time: config.arrivalTime,
-      travel_class: config.cabin,
-      days_left: getDaysUntilDeparture(config.requestDepartureDate || config.departureDate),
-      airline_filter: config.airlineFilter || "ALL",
-      max_stops: config.maxStops === "" || config.maxStops == null
-        ? null
-        : Number(config.maxStops),
-    },
+    body: buildSearchPayload(config),
   }).then((data) => {
     if (!Array.isArray(data.flights)) {
       throw new Error("The fare engine returned an invalid flight list.");

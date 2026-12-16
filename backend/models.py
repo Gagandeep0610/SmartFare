@@ -1,5 +1,5 @@
 ﻿from datetime import datetime
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from backend.database import Base
 
@@ -38,6 +38,12 @@ class Booking(Base):
     passenger_email = Column(String(180), nullable=False)
     predicted_fare_inr = Column(Float, nullable=False)
     disruption_risk_score = Column(Float, nullable=False)
+    trip_type = Column(String(20), nullable=True)
+    departure_date = Column(Date, nullable=True)
+    return_date = Column(Date, nullable=True)
+    passenger_count = Column(Integer, nullable=True)
+    total_fare_inr = Column(Float, nullable=True)
+    itinerary_json = Column(Text, nullable=True)
     status = Column(String(30), nullable=False, default="CONFIRMED")
     created_at = Column(DateTime, default=datetime.utcnow)
 

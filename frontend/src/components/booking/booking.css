@@ -205,6 +205,7 @@
 .sf-booking-mobile-summary { display: none; }
 
 .sf-ticket-stack { display: grid; gap: 16px; }
+.sf-ticket-trip-summary { margin: 0 0 10px; color: var(--muted, #64748b); font-size: 12px; font-weight: 800; }
 .sf-ticket-print-root { min-width: 0; }
 .sf-ticket-card {
   position: relative;

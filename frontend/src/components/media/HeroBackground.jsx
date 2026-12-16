@@ -58,7 +58,9 @@ export default function HeroBackground({ className = "" }) {
         <FlightPathArtwork />
       </div>
       {heroes.map((hero, index) => {
-        const srcSet = hero.src960 ? `${hero.src960} 960w, ${hero.src} 1920w` : undefined;
+        const srcSet = hero.src640 && hero.src960
+          ? `${hero.src640} 640w, ${hero.src960} 960w, ${hero.src} ${hero.w}w`
+          : undefined;
         return (
           <ManifestImage
             key={hero.slug || hero.src}
@@ -67,6 +69,7 @@ export default function HeroBackground({ className = "" }) {
             className={`sf-hero-background-image${index === activeIndex ? " is-active" : ""}`}
             loading={index === 0 ? "eager" : "lazy"}
             decoding="async"
+            fetchPriority={index === 0 ? "high" : "auto"}
             srcSet={srcSet}
             sizes="100vw"
           />

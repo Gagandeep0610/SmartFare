@@ -50,6 +50,7 @@ import {
 import { apiRequest, downloadBookingPdf } from "./api";
 import { formatINR, getDaysUntilDeparture, getTripPricing } from "./fare/fareEngine.js";
 import HeroBackground from "./components/media/HeroBackground.jsx";
+import { buildLocalFlightSchedule } from "./components/localFlightSchedule.js";
 import {
   ChartLoadingFallback,
   FAQLoadingFallback,
@@ -1389,6 +1390,8 @@ function SmartFareInnerApp() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [searchErrorStatus, setSearchErrorStatus] = useState("");
+  const [searchFallback, setSearchFallback] = useState(false);
+  const [searchRetryError, setSearchRetryError] = useState("");
   const [oneWaySort, setOneWaySort] = useState({ key: "price", direction: "asc" });
   const [openOneWayDetails, setOpenOneWayDetails] = useState(null);
   const resultsRef = useRef(null);
@@ -1541,6 +1544,7 @@ function SmartFareInnerApp() {
   const [delayHours, setDelayHours] = useState(4);
   const [dgcaInfo, setDgcaInfo] = useState(null);
   const [dgcaError, setDgcaError] = useState("");
+  const [dgcaLoadedKey, setDgcaLoadedKey] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -1560,12 +1564,17 @@ function SmartFareInnerApp() {
   }, []);
 
   useEffect(() => {
+    if (activeTab !== "dgca") return undefined;
+    const requestKey = `${dgcaScenario}:${delayHours}`;
+    if (dgcaLoadedKey === requestKey) return undefined;
+
     let cancelled = false;
     apiRequest("/api/dgca/guidance?scenario=" + encodeURIComponent(dgcaScenario) + "&delay_hours=" + delayHours)
       .then((data) => {
         if (!cancelled) {
           setDgcaInfo(data);
           setDgcaError("");
+          setDgcaLoadedKey(requestKey);
         }
       })
       .catch((err) => {
@@ -1577,7 +1586,7 @@ function SmartFareInnerApp() {
     return () => {
       cancelled = true;
     };
-  }, [dgcaScenario, delayHours]);
+  }, [activeTab, dgcaScenario, delayHours, dgcaLoadedKey]);
 
   useEffect(() => {
     if (token) {
@@ -1613,6 +1622,7 @@ function SmartFareInnerApp() {
 
   const runSearch = useCallback(async (customForm, options = {}) => {
     const f = customForm || searchForm;
+    const retryLive = options.retryLive === true;
     const requestOrigin = f.source_city || cityNameFor(origin);
     const requestDestination = f.destination_city || cityNameFor(destination);
     const requestDepartureDate = options.departureDate || departureDate;
@@ -1623,10 +1633,17 @@ function SmartFareInnerApp() {
     const requestChildren = options.children ?? childrenPax;
     const requestInfants = options.infants ?? infantsPax;
     const requestDaysLeft = getDaysUntilDeparture(requestDepartureDate);
+    const requestMaxStops = f.max_stops === "" || f.max_stops == null
+      ? null
+      : Number(f.max_stops);
     const requestId = ++searchRequestId.current;
     setSearchError("");
     setSearchErrorStatus("");
-    setOpenOneWayDetails(null);
+    setSearchRetryError("");
+    if (!retryLive) {
+      setSearchFallback(false);
+      setOpenOneWayDetails(null);
+    }
     setHasSearched(true);
     scrollToSearchResults();
     if (!requestOrigin.trim() || !requestDestination.trim()) {
@@ -1677,37 +1694,44 @@ function SmartFareInnerApp() {
 
     setIsSearchEditing(false);
     setSearching(true);
-    setFlights([]);
-    setTrajectory([]);
+    if (!retryLive) {
+      setFlights([]);
+      setTrajectory([]);
+    }
+    const sortFlightsByFare = (resultFlights) => resultFlights
+      .map((flight, index) => ({
+        flight,
+        index,
+        fare: getPerAdultFareEstimate({
+          flight,
+          origin: requestOrigin,
+          destination: requestDestination,
+          departureDate: requestDepartureDate,
+          cabin: f.travel_class || "Economy",
+          fareType,
+          airlineFilter: f.airline_filter || "ALL",
+        }),
+      }))
+      .sort((left, right) => left.fare - right.fare || left.index - right.index)
+      .map(({ flight }) => flight);
+
     try {
       const d = await apiRequest("/api/flights/search", {
         method: "POST",
+        timeoutMs: 5000,
         body: {
           ...f,
           source_city: requestOrigin,
           destination_city: requestDestination,
           days_left: requestDaysLeft,
-          max_stops: f.max_stops === "" ? null : Number(f.max_stops),
+          max_stops: requestMaxStops,
         },
       });
       if (requestId !== searchRequestId.current) return;
-      const resultFlights = Array.isArray(d.flights) ? d.flights : [];
-      const fareSortedFlights = resultFlights
-        .map((flight, index) => ({
-          flight,
-          index,
-          fare: getPerAdultFareEstimate({
-            flight,
-            origin: requestOrigin,
-            destination: requestDestination,
-            departureDate: requestDepartureDate,
-            cabin: f.travel_class || "Economy",
-            fareType,
-            airlineFilter: f.airline_filter || "ALL",
-          }),
-        }))
-        .sort((left, right) => left.fare - right.fare || left.index - right.index)
-        .map(({ flight }) => flight);
+      if (!Array.isArray(d.flights)) {
+        throw new Error("The live search returned an invalid flight list.");
+      }
+      const fareSortedFlights = sortFlightsByFare(d.flights);
       setFlights(fareSortedFlights);
       const cheapestCombo = getCheapestComboIndices({
         flights: fareSortedFlights,
@@ -1722,10 +1746,52 @@ function SmartFareInnerApp() {
       setSelectedOutIdx(cheapestCombo.outbound);
       setSelectedRetIdx(cheapestCombo.returnFlight);
       setTrajectory(d.fare_trajectory || []);
+      setSearchFallback(false);
+      setSearchRetryError("");
     } catch (err) {
       if (requestId === searchRequestId.current) {
-        setSearchError(err.message || "Flight search failed. Please try again.");
-        setSearchErrorStatus(err.status ? `Status ${err.status}` : "");
+        if (err.status && err.status < 500) {
+          if (retryLive && searchFallback) {
+            setSearchRetryError(err.message || `Live search failed (status ${err.status}).`);
+          } else {
+            setSearchError(err.message || "Flight search failed. Please try again.");
+            setSearchErrorStatus(`Status ${err.status}`);
+          }
+          return;
+        }
+
+        const fallbackFlights = sortFlightsByFare(buildLocalFlightSchedule({
+          sourceCity: requestOrigin,
+          destinationCity: requestDestination,
+          departureTime: f.departure_time,
+          arrivalTime: f.arrival_time,
+          travelClass: f.travel_class,
+          daysLeft: requestDaysLeft,
+          airlineFilter: f.airline_filter,
+          maxStops: requestMaxStops,
+        }));
+        if (!retryLive || !searchFallback) {
+          setFlights(fallbackFlights);
+          const cheapestCombo = getCheapestComboIndices({
+            flights: fallbackFlights,
+            origin: requestOrigin,
+            destination: requestDestination,
+            departureDate: requestDepartureDate,
+            returnDate: requestReturnDate,
+            cabin: f.travel_class || "Economy",
+            fareType,
+            airlineFilter: f.airline_filter || "ALL",
+          });
+          setSelectedOutIdx(cheapestCombo.outbound);
+          setSelectedRetIdx(cheapestCombo.returnFlight);
+        }
+        setTrajectory([]);
+        setSearchFallback(true);
+        setSearchRetryError(
+          err.status
+            ? `Live search returned status ${err.status}; using the instant schedule.`
+            : "Live search timed out or is unavailable; using the instant schedule.",
+        );
       }
     } finally {
       if (requestId === searchRequestId.current) {
@@ -1743,6 +1809,7 @@ function SmartFareInnerApp() {
     infantsPax,
     origin,
     returnDate,
+    searchFallback,
     searchForm,
     scrollToSearchResults,
     tripType,
@@ -1899,14 +1966,16 @@ function SmartFareInnerApp() {
         : returnDate;
       setDepartureDate(nextDeparture);
       if (nextReturn !== returnDate) setReturnDate(nextReturn);
-      runSearch(updated, {
-        departureDate: nextDeparture,
-        returnDate: nextReturn,
-        fareMode: mode.id,
-      });
+      if (hasSearched) {
+        runSearch(updated, {
+          departureDate: nextDeparture,
+          returnDate: nextReturn,
+          fareMode: mode.id,
+        });
+      }
       return;
     }
-    runSearch(updated, { fareMode: mode.id });
+    if (hasSearched) runSearch(updated, { fareMode: mode.id });
   }
 
   useEffect(() => {
@@ -2025,7 +2094,7 @@ function SmartFareInnerApp() {
     setBookingsError("");
   }
 
-  async function handleConfirmBooking(e) {
+  async function handleConfirmBooking(e, bookingDetails) {
     e.preventDefault();
     setBookingStatus("");
     if (fareValidationError) {
@@ -2055,6 +2124,7 @@ function SmartFareInnerApp() {
           stops_num: selectedFlight.stops_num,
           duration_hrs: selectedFlight.duration_hrs,
           days_left: computedDaysLeft,
+          ...bookingDetails,
           passenger_names: passengerForm.passenger_names.slice(0, passengerNameCount),
           passenger_email: passengerForm.passenger_email,
         },
@@ -3477,7 +3547,37 @@ function SmartFareInnerApp() {
                     </div>
                   )}
                   <div className="sf-results-list">
-                    {searching && (
+                    {searchFallback && (
+                      <div
+                        className="sf-live-fallback-status flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <div className="min-w-0">
+                          <strong className="block">Instant model schedule • live backend warming up</strong>
+                          <span className="block text-xs text-amber-800">
+                            Illustrative availability; fares use the deterministic fare engine.
+                          </span>
+                          {searchRetryError && (
+                            <span className="mt-1 block text-xs text-amber-800">{searchRetryError}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-extrabold text-amber-950 hover:bg-amber-100 disabled:cursor-wait disabled:opacity-70"
+                          disabled={searching}
+                          onClick={() => runSearch(searchForm, {
+                            departureDate,
+                            returnDate,
+                            historyMode: "none",
+                            retryLive: true,
+                          })}
+                        >
+                          {searching ? "Retrying live…" : "Retry live"}
+                        </button>
+                      </div>
+                    )}
+                    {searching && !(searchFallback && flights.length > 0) && (
                       <FlightResultsSkeleton
                         roundTrip={tripType === "round_trip"}
                       />
@@ -3493,14 +3593,14 @@ function SmartFareInnerApp() {
                         })}
                       />
                     )}
-                    {!searching && !searchError && flights.length === 0 && (
+                    {(!searching || (searchFallback && flights.length > 0)) && !searchError && flights.length === 0 && (
                       <FlightSearchEmpty
                         noResults
                         activeFilters={[]}
                         onEdit={() => setIsSearchEditing(true)}
                       />
                     )}
-                    {!searching && !searchError && flights.length > 0 && sortedFlights.length === 0 && (
+                    {(!searching || (searchFallback && flights.length > 0)) && !searchError && flights.length > 0 && sortedFlights.length === 0 && (
                       <FlightSearchEmpty
                         noResults={false}
                         activeFilters={activeFilterChips}
@@ -3527,7 +3627,7 @@ function SmartFareInnerApp() {
                         }}
                       />
                     )}
-                    {!searching && !searchError && sortedFlights.length > 0 && tripType === "round_trip" && (
+                    {(!searching || (searchFallback && flights.length > 0)) && !searchError && sortedFlights.length > 0 && tripType === "round_trip" && (
                       <RoundTripComparisonBoard
                         fromCode={activeOrigin}
                         toCode={activeDestination}
@@ -3545,7 +3645,7 @@ function SmartFareInnerApp() {
                         onSelectReturn={setSelectedRetIdx}
                       />
                     )}
-                    {!searching && !searchError && sortedFlights.length > 0 && tripType !== "round_trip" && (
+                    {(!searching || (searchFallback && flights.length > 0)) && !searchError && sortedFlights.length > 0 && tripType !== "round_trip" && (
                       <>
                         <div className="sf-leg-list sf-one-way-list">
                           <div className="sf-leg-heading">

@@ -1,6 +1,8 @@
 from io import BytesIO
+from datetime import date
+import json
 import secrets
-from typing import List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -10,13 +12,15 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from sqlalchemy.orm import Session
 
+from backend.airport_normalization import normalize_city
 from backend.auth import create_access_token, get_current_user, hash_password, verify_password
-from backend.database import Base, engine, get_db
+from backend.database import Base, engine, ensure_booking_columns, get_db
 from backend.ml_service import ml_service
 from backend.models import Booking, User
 from backend.pdf_service import generate_booking_pdf
 
 Base.metadata.create_all(bind=engine)
+ensure_booking_columns(engine)
 
 app = FastAPI(
     title="SmartFare API",
@@ -67,6 +71,25 @@ class PredictRequest(BaseModel):
     days_left: int = Field(15, ge=0, le=60)
 
 
+class BookingFlightSummary(BaseModel):
+    flight_id: Optional[str] = None
+    flight_number: Optional[str] = None
+    airline: str = Field(..., min_length=1, max_length=60)
+    source_city: str = Field(..., min_length=1, max_length=60)
+    destination_city: str = Field(..., min_length=1, max_length=60)
+    departure_time: str = Field(..., min_length=1, max_length=40)
+    arrival_time: str = Field(..., min_length=1, max_length=40)
+    travel_class: str = Field(..., min_length=1, max_length=40)
+    stops_num: int = Field(0, ge=0, le=2)
+    duration_hrs: float = Field(..., gt=0.2, le=30.0)
+
+
+class BookingLegRequest(BaseModel):
+    date: date
+    flight: BookingFlightSummary
+    per_adult_fare_inr: float = Field(..., gt=0)
+
+
 class BookingCreateRequest(BaseModel):
     airline: str
     flight_code: Optional[str] = None
@@ -81,6 +104,12 @@ class BookingCreateRequest(BaseModel):
     passenger_name: Optional[str] = Field(None, min_length=2, max_length=120)
     passenger_names: Optional[List[str]] = None
     passenger_email: str = Field(..., min_length=5, max_length=180)
+    trip_type: Optional[Literal["one_way", "round_trip"]] = None
+    departure_date: Optional[date] = None
+    return_date: Optional[date] = None
+    passenger_count: Optional[int] = Field(None, ge=1, le=9)
+    total_fare_inr: Optional[float] = Field(None, gt=0)
+    itinerary: Optional[List[BookingLegRequest]] = None
 
 
 PNR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -91,6 +120,51 @@ def generate_pnr(db: Session) -> str:
         pnr = "".join(secrets.choice(PNR_ALPHABET) for _ in range(6))
         if not db.query(Booking.id).filter(Booking.pnr == pnr).first():
             return pnr
+
+
+def serialize_booking(booking: Booking) -> Dict[str, Any]:
+    itinerary = []
+    if booking.itinerary_json:
+        try:
+            itinerary = json.loads(booking.itinerary_json)
+        except json.JSONDecodeError as error:
+            raise HTTPException(
+                status_code=500,
+                detail="Saved booking itinerary could not be read.",
+            ) from error
+        if not isinstance(itinerary, list):
+            raise HTTPException(
+                status_code=500,
+                detail="Saved booking itinerary has an invalid format.",
+            )
+
+    return {
+        "id": booking.id,
+        "pnr": booking.pnr,
+        "status": booking.status,
+        "airline": booking.airline,
+        "flight_code": booking.flight_code,
+        "source_city": booking.source_city,
+        "destination_city": booking.destination_city,
+        "departure_time": booking.departure_time,
+        "arrival_time": booking.arrival_time,
+        "travel_class": booking.travel_class,
+        "cabin": booking.travel_class,
+        "stops_num": booking.stops_num,
+        "duration_hrs": booking.duration_hrs,
+        "days_left": booking.days_left,
+        "passenger_name": booking.passenger_name,
+        "passenger_email": booking.passenger_email,
+        "predicted_fare_inr": booking.predicted_fare_inr,
+        "disruption_risk_score": booking.disruption_risk_score,
+        "trip_type": booking.trip_type,
+        "departure_date": booking.departure_date.isoformat() if booking.departure_date else None,
+        "return_date": booking.return_date.isoformat() if booking.return_date else None,
+        "passenger_count": booking.passenger_count,
+        "total_fare_inr": booking.total_fare_inr,
+        "itinerary": itinerary,
+        "created_at": booking.created_at.isoformat(),
+    }
 
 
 @app.get("/health")
@@ -287,6 +361,47 @@ def create_booking(
     else:
         raise HTTPException(status_code=422, detail="Provide at least one traveller name.")
 
+    names_count = len(passenger_names) if payload.passenger_names is not None else 1
+    passenger_count = payload.passenger_count or names_count
+    trip_type = payload.trip_type
+    itinerary_json = None
+
+    if passenger_count < names_count:
+        raise HTTPException(status_code=422, detail="Traveller count cannot be less than the number of names.")
+
+    if payload.itinerary is not None:
+        if payload.departure_date is None:
+            raise HTTPException(status_code=422, detail="Departure date is required with an itinerary.")
+        trip_type = trip_type or ("round_trip" if len(payload.itinerary) == 2 else "one_way")
+        expected_legs = 2 if trip_type == "round_trip" else 1
+        if len(payload.itinerary) != expected_legs:
+            raise HTTPException(status_code=422, detail="Itinerary legs do not match the trip type.")
+        if trip_type == "round_trip" and payload.return_date is None:
+            raise HTTPException(status_code=422, detail="Return date is required for a round trip.")
+        if trip_type == "one_way" and payload.return_date is not None:
+            raise HTTPException(status_code=422, detail="One-way bookings cannot include a return date.")
+        if payload.itinerary[0].date != payload.departure_date:
+            raise HTTPException(status_code=422, detail="Outbound itinerary date does not match departure date.")
+        if trip_type == "round_trip" and payload.itinerary[1].date != payload.return_date:
+            raise HTTPException(status_code=422, detail="Return itinerary date does not match return date.")
+        if payload.total_fare_inr is None:
+            raise HTTPException(status_code=422, detail="Total fare is required with an itinerary.")
+
+        expected_routes = [(payload.source_city, payload.destination_city)]
+        if trip_type == "round_trip":
+            expected_routes.append((payload.destination_city, payload.source_city))
+        for leg, (source_city, destination_city) in zip(payload.itinerary, expected_routes):
+            if (
+                normalize_city(leg.flight.source_city) != normalize_city(source_city)
+                or normalize_city(leg.flight.destination_city) != normalize_city(destination_city)
+            ):
+                raise HTTPException(status_code=422, detail="Itinerary routes do not match the booking route.")
+
+        itinerary_json = json.dumps(
+            [leg.model_dump(mode="json") for leg in payload.itinerary],
+            separators=(",", ":"),
+        )
+
     pred_fare = ml_service.predict_fare_single(
         airline=payload.airline,
         source_city=payload.source_city,
@@ -318,32 +433,19 @@ def create_booking(
         passenger_email=payload.passenger_email.strip().lower(),
         predicted_fare_inr=pred_fare,
         disruption_risk_score=disruption["disruption_risk_score"],
+        trip_type=trip_type,
+        departure_date=payload.departure_date,
+        return_date=payload.return_date,
+        passenger_count=passenger_count,
+        total_fare_inr=payload.total_fare_inr,
+        itinerary_json=itinerary_json,
         status="CONFIRMED",
     )
     db.add(booking)
     db.commit()
     db.refresh(booking)
 
-    return {
-        "id": booking.id,
-        "pnr": booking.pnr,
-        "status": booking.status,
-        "airline": booking.airline,
-        "flight_code": booking.flight_code,
-        "source_city": booking.source_city,
-        "destination_city": booking.destination_city,
-        "departure_time": booking.departure_time,
-        "arrival_time": booking.arrival_time,
-        "travel_class": booking.travel_class,
-        "stops_num": booking.stops_num,
-        "duration_hrs": booking.duration_hrs,
-        "days_left": booking.days_left,
-        "passenger_name": booking.passenger_name,
-        "passenger_email": booking.passenger_email,
-        "predicted_fare_inr": booking.predicted_fare_inr,
-        "disruption_risk_score": booking.disruption_risk_score,
-        "created_at": booking.created_at.isoformat(),
-    }
+    return serialize_booking(booking)
 
 
 @app.get("/api/bookings")
@@ -357,31 +459,7 @@ def list_bookings(
         .order_by(Booking.created_at.desc())
         .all()
     )
-    return {
-        "bookings": [
-            {
-                "id": b.id,
-                "pnr": b.pnr,
-                "status": b.status,
-                "airline": b.airline,
-                "flight_code": b.flight_code,
-                "source_city": b.source_city,
-                "destination_city": b.destination_city,
-                "departure_time": b.departure_time,
-                "arrival_time": b.arrival_time,
-                "travel_class": b.travel_class,
-                "stops_num": b.stops_num,
-                "duration_hrs": b.duration_hrs,
-                "days_left": b.days_left,
-                "passenger_name": b.passenger_name,
-                "passenger_email": b.passenger_email,
-                "predicted_fare_inr": b.predicted_fare_inr,
-                "disruption_risk_score": b.disruption_risk_score,
-                "created_at": b.created_at.isoformat(),
-            }
-            for b in bookings
-        ]
-    }
+    return {"bookings": [serialize_booking(booking) for booking in bookings]}
 
 
 @app.patch("/api/bookings/{pnr}/cancel")

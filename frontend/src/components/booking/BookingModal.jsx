@@ -11,7 +11,7 @@ const TicketCard = lazy(() => import("./TicketCard.jsx"));
 function FlightSummary({ flight, route, fare, label }) {
   if (!flight) return null;
   const airline = String(flight.airline || flight.flight_id || "Flight").replace(/_/g, " ");
-  const flightNumber = flight.flight_id || flight.flight_number || "Flight number unavailable";
+  const flightNumber = flight.flight_number || flight.flight_id || "Flight number unavailable";
 
   return (
     <article className="sf-booking-flight">
@@ -91,7 +91,27 @@ export default function BookingModal({
     };
     setFieldErrors(errors);
     if (errors.passenger_names.some(Boolean) || errors.passenger_email) return;
-    onSubmit(event);
+    onSubmit(event, {
+      trip_type: isRoundTrip ? "round_trip" : "one_way",
+      departure_date: departureDate,
+      return_date: isRoundTrip ? returnDate : null,
+      passenger_count: passengerCount,
+      total_fare_inr: bookingTotal,
+      itinerary: [
+        {
+          date: departureDate,
+          flight: selectedOutboundFlight,
+          per_adult_fare_inr: departureFare,
+        },
+        ...(isRoundTrip && selectedReturnFlight
+          ? [{
+              date: returnDate,
+              flight: selectedReturnFlight,
+              per_adult_fare_inr: returnFare,
+            }]
+          : []),
+      ],
+    });
   }
 
   const routeTitle = `${originName} → ${destinationName}`;

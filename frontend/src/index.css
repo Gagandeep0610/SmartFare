@@ -3600,7 +3600,7 @@ html {
 
 .sf-swap-button {
   position: absolute;
-  z-index: 5;
+  z-index: 30;
   top: 50%;
   left: 24%;
   display: grid;

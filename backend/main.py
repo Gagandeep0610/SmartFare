@@ -1,6 +1,6 @@
 from io import BytesIO
+import secrets
 from typing import List, Optional
-import uuid
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -78,8 +78,19 @@ class BookingCreateRequest(BaseModel):
     stops_num: int = Field(0, ge=0, le=2)
     duration_hrs: float = Field(2.2, gt=0.2, le=30.0)
     days_left: int = Field(15, ge=0, le=60)
-    passenger_name: str = Field(..., min_length=2, max_length=120)
+    passenger_name: Optional[str] = Field(None, min_length=2, max_length=120)
+    passenger_names: Optional[List[str]] = None
     passenger_email: str = Field(..., min_length=5, max_length=180)
+
+
+PNR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def generate_pnr(db: Session) -> str:
+    while True:
+        pnr = "".join(secrets.choice(PNR_ALPHABET) for _ in range(6))
+        if not db.query(Booking.id).filter(Booking.pnr == pnr).first():
+            return pnr
 
 
 @app.get("/health")
@@ -264,6 +275,18 @@ def create_booking(
     if payload.source_city == payload.destination_city:
         raise HTTPException(status_code=400, detail="Source city and destination city must be different.")
 
+    if payload.passenger_names is not None:
+        passenger_names = [name.strip() for name in payload.passenger_names]
+        if not 1 <= len(passenger_names) <= 9:
+            raise HTTPException(status_code=422, detail="Provide between 1 and 9 traveller names.")
+        if any(len(name) < 2 or len(name) > 120 for name in passenger_names):
+            raise HTTPException(status_code=422, detail="Each traveller name must contain 2 to 120 characters.")
+        passenger_name = ", ".join(passenger_names)
+    elif payload.passenger_name:
+        passenger_name = payload.passenger_name.strip()
+    else:
+        raise HTTPException(status_code=422, detail="Provide at least one traveller name.")
+
     pred_fare = ml_service.predict_fare_single(
         airline=payload.airline,
         source_city=payload.source_city,
@@ -276,7 +299,7 @@ def create_booking(
         days_left=payload.days_left,
     )
     disruption = ml_service.get_disruption_info(payload.airline, payload.source_city, payload.destination_city)
-    pnr = f"SF{uuid.uuid4().hex[:6].upper()}"
+    pnr = generate_pnr(db)
 
     booking = Booking(
         pnr=pnr,
@@ -291,7 +314,7 @@ def create_booking(
         stops_num=payload.stops_num,
         duration_hrs=payload.duration_hrs,
         days_left=payload.days_left,
-        passenger_name=payload.passenger_name.strip(),
+        passenger_name=passenger_name,
         passenger_email=payload.passenger_email.strip().lower(),
         predicted_fare_inr=pred_fare,
         disruption_risk_score=disruption["disruption_risk_score"],

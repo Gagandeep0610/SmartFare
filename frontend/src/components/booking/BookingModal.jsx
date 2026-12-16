@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { CalendarDays, LockKeyhole, Plane } from "lucide-react";
+import { CalendarDays, LockKeyhole, Plane, Ticket } from "lucide-react";
 import AirlineLogo from "../media/AirlineLogo.jsx";
 import ModalShell from "../ui/ModalShell.jsx";
 import { ModalLoadingFallback } from "../ui/LoadingFallbacks.jsx";
@@ -60,6 +60,7 @@ export default function BookingModal({
   fareLocked,
   lockTimer,
   passengerForm,
+  passengerNameCount,
   onPassengerFormChange,
   error,
   isSubmitting,
@@ -71,29 +72,32 @@ export default function BookingModal({
   const [fieldErrors, setFieldErrors] = useState({});
   const nameInputRef = useRef(null);
   const formRef = useRef(null);
-  const nameInvalid = attemptedSubmit && passengerForm.passenger_name.trim().length < 2;
+  const passengerNames = Array.from(
+    { length: passengerNameCount },
+    (_, index) => passengerForm.passenger_names?.[index] || "",
+  );
   const emailInvalid = attemptedSubmit && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(passengerForm.passenger_email);
 
   function handleSubmit(event) {
     event.preventDefault();
     setAttemptedSubmit(true);
     const errors = {
-      passenger_name: passengerForm.passenger_name.trim().length < 2
-        ? "Enter the primary traveller’s name (at least 2 characters)."
-        : "",
+      passenger_names: passengerNames.map((name) => name.trim().length < 2
+        ? "Enter this traveller’s name (at least 2 characters)."
+        : ""),
       passenger_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(passengerForm.passenger_email)
         ? ""
         : "Enter a valid email address.",
     };
     setFieldErrors(errors);
-    if (errors.passenger_name || errors.passenger_email) return;
+    if (errors.passenger_names.some(Boolean) || errors.passenger_email) return;
     onSubmit(event);
   }
 
   const routeTitle = `${originName} → ${destinationName}`;
   const subtitle = confirmation
     ? "Your demo booking has been recorded."
-    : "Review the fare and add the primary traveller’s contact details.";
+    : "Review the fare and add traveller names and contact details.";
 
   return (
     <ModalShell
@@ -200,30 +204,44 @@ export default function BookingModal({
             <section className="sf-booking-traveller">
               <div className="sf-booking-route-title">
                 <span>Traveller details</span>
-                <h3>Primary traveller</h3>
+                <h3>Traveller names</h3>
               </div>
-              <label className="sf-booking-field" htmlFor="booking-passenger-name">
-                <span>Full name</span>
-                <input
-                  ref={nameInputRef}
-                  id="booking-passenger-name"
-                  autoComplete="name"
-                  type="text"
-                  required
-                  minLength={2}
-                  value={passengerForm.passenger_name}
-                  aria-invalid={nameInvalid}
-                  aria-describedby={nameInvalid ? "booking-name-error" : "booking-name-help"}
-                  onChange={(event) => {
-                    onPassengerFormChange({ ...passengerForm, passenger_name: event.target.value });
-                    setFieldErrors((current) => ({ ...current, passenger_name: "" }));
-                  }}
-                  className={nameInvalid ? "is-invalid" : ""}
-                />
-                {nameInvalid
-                  ? <small id="booking-name-error" className="sf-booking-field-error">{fieldErrors.passenger_name || "Enter a name with at least 2 characters."}</small>
-                  : <small id="booking-name-help">One name is recorded for this demo booking.</small>}
-              </label>
+              {passengerNames.map((name, index) => {
+                const nameError = attemptedSubmit && name.trim().length < 2;
+                const nameErrorId = `booking-name-error-${index}`;
+                return (
+                  <label className="sf-booking-field" htmlFor={`booking-passenger-name-${index}`} key={index}>
+                    <span>Traveller {index + 1} full name</span>
+                    <input
+                      ref={index === 0 ? nameInputRef : undefined}
+                      id={`booking-passenger-name-${index}`}
+                      autoComplete={index === 0 ? "name" : "off"}
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={name}
+                      aria-invalid={nameError}
+                      aria-describedby={nameError ? nameErrorId : "booking-name-help"}
+                      onChange={(event) => {
+                        const nextNames = [...(passengerForm.passenger_names || [])];
+                        nextNames[index] = event.target.value;
+                        onPassengerFormChange({ ...passengerForm, passenger_names: nextNames });
+                        setFieldErrors((current) => ({
+                          ...current,
+                          passenger_names: current.passenger_names?.map((error, errorIndex) =>
+                            errorIndex === index ? "" : error,
+                          ) || [],
+                        }));
+                      }}
+                      className={nameError ? "is-invalid" : ""}
+                    />
+                    {nameError
+                      ? <small id={nameErrorId} className="sf-booking-field-error">{fieldErrors.passenger_names?.[index] || "Enter a name with at least 2 characters."}</small>
+                      : index === 0 && <small id="booking-name-help">Enter one name for each adult and child; infant names are not collected in this demo.</small>}
+                  </label>
+                );
+              })}
               <label className="sf-booking-field" htmlFor="booking-passenger-email">
                 <span>Email address</span>
                 <input

@@ -34,7 +34,7 @@ class Booking(Base):
     duration_hrs = Column(Float, nullable=False, default=2.0)
     days_left = Column(Integer, nullable=False, default=15)
 
-    passenger_name = Column(String(120), nullable=False)
+    passenger_name = Column(String(1096), nullable=False)
     passenger_email = Column(String(180), nullable=False)
     predicted_fare_inr = Column(Float, nullable=False)
     disruption_risk_score = Column(Float, nullable=False)

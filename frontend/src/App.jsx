@@ -1437,7 +1437,7 @@ function SmartFareInnerApp() {
     setBookingConfirmation(null);
     setActiveTab("bookings");
   }, [setActiveTab, setSelectedFlight, setBookingConfirmation]);
-  const [passengerForm, setPassengerForm] = useState({ passenger_name: "", passenger_email: "" });
+  const [passengerForm, setPassengerForm] = useState({ passenger_names: [], passenger_email: "" });
   const [bookingStatus, setBookingStatus] = useState("");
   const [bookings, setBookings] = useState([]);
   const [bookingsError, setBookingsError] = useState("");
@@ -1531,7 +1531,7 @@ function SmartFareInnerApp() {
       fetchBookings(token);
       if (user) {
         setPassengerForm((p) => ({
-          passenger_name: p.passenger_name || user.name || "",
+          passenger_names: p.passenger_names?.length ? p.passenger_names : [user.name || ""],
           passenger_email: p.passenger_email || user.email || "",
         }));
       }
@@ -1989,7 +1989,7 @@ function SmartFareInnerApp() {
           stops_num: selectedFlight.stops_num,
           duration_hrs: selectedFlight.duration_hrs,
           days_left: computedDaysLeft,
-          passenger_name: passengerForm.passenger_name,
+          passenger_names: passengerForm.passenger_names.slice(0, passengerNameCount),
           passenger_email: passengerForm.passenger_email,
         },
       });
@@ -2012,7 +2012,7 @@ function SmartFareInnerApp() {
         ],
         total: bookingTotal,
         passengerCount: passengers,
-        passengerName: passengerForm.passenger_name,
+        passengerName: passengerForm.passenger_names.slice(0, passengerNameCount).join(", "),
         cabin: activeCabin,
       });
       const pdfUrl = (import.meta.env.VITE_API_BASE && /^https?:\/\//.test(import.meta.env.VITE_API_BASE) ? import.meta.env.VITE_API_BASE.replace(/\/$/, "") : "https://smartfare-vn3w.onrender.com") + "/api/bookings/" + encodeURIComponent(created.pnr) + "/procedures-pdf";
@@ -2055,6 +2055,7 @@ function SmartFareInnerApp() {
   const activeDestination = typeof destination === "string" && destination.trim() ? destination.trim() : "DEL";
   const activeCabin = searchForm?.travel_class || "Economy";
   const passengers = Math.max(1, Number(adults || 0) + Number(childrenPax || 0) + Number(infantsPax || 0));
+  const passengerNameCount = Math.max(1, Number(adults || 0) + Number(childrenPax || 0));
   const searchValidationMessage = (() => {
     if (!origin || !destination) return "Choose both origin and destination airports.";
     if (normalizeAirportCode(origin) === normalizeAirportCode(destination)) {
@@ -3803,6 +3804,7 @@ function SmartFareInnerApp() {
             fareLocked={priceLocked}
             lockTimer={formattedLockTimer}
             passengerForm={passengerForm}
+            passengerNameCount={passengerNameCount}
             onPassengerFormChange={setPassengerForm}
             error={bookingStatus.startsWith("Error: ") ? bookingStatus.slice(7) : ""}
             isSubmitting={bookingSubmitting}
